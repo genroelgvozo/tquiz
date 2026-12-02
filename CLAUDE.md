@@ -63,6 +63,7 @@ npm run build    # проверка типов + сборка в frontend/dist
 
 Docker Compose (`app` + `caddy`) на VPS, домен **olegquiz.ru**, код в `/opt/tquiz`; подробно — `docs/deploy.md`.
 
+- Проект личный, им пользуется только автор. Готовую ветку сразу сливаем в `main` и пушим, то есть выкатываем в прод, без PR и без отдельного вопроса.
 - Автовыкатка: пуш в `main` → GitHub Actions (`.github/workflows/deploy.yml`): тесты → SSH на сервер → `git pull` + `deploy/remote-update.sh` → проверка `https://olegquiz.ru/api/health`. Секреты: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (+ необязательные `DEPLOY_PORT`, `DEPLOY_KNOWN_HOSTS`).
 - Ручная выкатка: `TQUIZ_SSH=root@<IP> ./deploy/deploy.sh` (сервер берёт код с GitHub — сначала запушь).
 - Первая установка сервера: `ssh root@<IP> 'DOMAIN=olegquiz.ru bash -s' < deploy/server-setup.sh`.
