@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AdminView } from "../src/lib/types.ts";
-import { uncheckedCount } from "../src/admin/console/check.ts";
+import { answerLabel, markCommand, uncheckedCount } from "../src/admin/console/check.ts";
 
 type Marks = Record<string, Record<string, boolean | null>>;
 type Answers = Record<string, Record<string, { text: string; option: number | null; stake: boolean }>>;
@@ -52,4 +52,20 @@ test("answers of deleted teams are not counted", () => {
     },
   } as unknown as AdminView;
   assert.equal(uncheckedCount(v), 1);
+});
+
+test("answerLabel: text as is, an option as «B. вариант»", () => {
+  const q = { options: ["Москва", "Париж", "Рим"] };
+  assert.equal(answerLabel(q, { text: "Лондон", option: null }), "Лондон");
+  assert.equal(answerLabel(q, { text: "", option: 1 }), "B. Париж");
+  assert.equal(answerLabel({ options: [] }, { text: "", option: null }), "");
+});
+
+test("markCommand: sets the mark, clicking the active one clears it, carries the answer", () => {
+  const a = { text: "Париж", option: 1, stake: true };
+  const base = { type: "mark", question_id: 7, team_id: "a", text: "Париж", option: 1 };
+  assert.deepEqual(markCommand(7, "a", a, null, true), { ...base, correct: true });
+  assert.deepEqual(markCommand(7, "a", a, true, false), { ...base, correct: false });
+  assert.deepEqual(markCommand(7, "a", a, true, true), { ...base, correct: null });
+  assert.deepEqual(markCommand(7, "a", a, false, false), { ...base, correct: null });
 });

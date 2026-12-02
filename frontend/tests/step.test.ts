@@ -201,8 +201,8 @@ test("jeopardy question: judge pair with value, minus only when on", () => {
   const plan = columnPlan(v);
   assert.equal(plan.main.kind, "judge");
   if (plan.main.kind !== "judge") return;
-  assert.deepEqual(plan.main.ok, btn("judge_ok", "✓ Верно +200", send({ type: "judge", correct: true }), ["plus"], "ok"));
-  assert.deepEqual(plan.main.no, btn("judge_no", "✗ Неверно \u2212200", send({ type: "judge", correct: false }), ["minus"], "no"));
+  assert.deepEqual(plan.main.ok, btn("judge_ok:b", "✓ Верно +200", send({ type: "judge", correct: true }), ["plus"], "ok"));
+  assert.deepEqual(plan.main.no, btn("judge_no:b", "✗ Неверно \u2212200", send({ type: "judge", correct: false }), ["minus"], "no"));
   v.quiz.rounds[0].minus_on_wrong = false;
   const plain = columnPlan(v).main;
   assert.equal(plain.kind === "judge" && plain.no.label, "✗ Неверно");
@@ -282,6 +282,12 @@ test("step actions never have keys", () => {
     const all = [...p.secondary, ...(p.main.kind === "button" ? [p.main.button] : [])];
     for (const b of all) if (b.run.type === "step") assert.deepEqual(b.keys, [], b.key);
   }
+});
+
+test("planKey changes when another team answers for the same value", () => {
+  const judge = (team: string) => planKey(columnPlan(jView("question", [2], 0, { question_id: 2, buttons: "locked", answering_team_id: team })));
+  assert.notEqual(judge("b"), judge("c"));
+  assert.equal(judge("b"), judge("b"));
 });
 
 test("planKey changes when the timer finishes by itself", () => {

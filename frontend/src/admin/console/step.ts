@@ -65,7 +65,7 @@ export type Run =
   | { type: "send"; command: AdminCommand } // command as is
   | { type: "free_goto"; index: number }; // open_question via freeNavConfirm
 export interface ColumnButton {
-  /** Stable id: "timer_start", "free_goto:3", "recipient:b". */
+  /** Stable id: "timer_start", "free_goto:3", "recipient:b", "judge_ok:b". */
   key: string;
   label: string;
   run: Run;
@@ -127,8 +127,10 @@ function jeopardyPlan(view: AdminView): ColumnPlan {
       if (jp.answering_team_id) {
         const value = questionValue(round, jp.question_id);
         const minus = round?.minus_on_wrong ? `${MINUS}${value}` : "";
-        const ok = sendBtn("judge_ok", `✓ Верно +${value}`, { type: "judge", correct: true }, ["plus"], "ok");
-        const no = sendBtn("judge_no", `✗ Неверно${minus ? " " + minus : ""}`, { type: "judge", correct: false }, ["minus"], "no");
+        // the team is in the key: judge(A) → judge(B) for the same value changes planKey and re-arms the guard
+        const team = jp.answering_team_id;
+        const ok = sendBtn(`judge_ok:${team}`, `✓ Верно +${value}`, { type: "judge", correct: true }, ["plus"], "ok");
+        const no = sendBtn(`judge_no:${team}`, `✗ Неверно${minus ? " " + minus : ""}`, { type: "judge", correct: false }, ["minus"], "no");
         return plan({ kind: "judge", ok, no }, reveal, true);
       }
       if (jp.starts_at !== null || jp.buttons === "bar")

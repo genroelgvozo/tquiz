@@ -22,7 +22,7 @@ export function uncheckedCount(view: AdminView): number {
 }
 
 /** The answer as the host reads it: text, or «B. option text» for a choice. */
-export function answerLabel(q: Pick<QuestionData, "options">, a: Answer): string {
+export function answerLabel(q: Pick<QuestionData, "options">, a: Pick<Answer, "text" | "option">): string {
   return a.option !== null ? `${String.fromCharCode(65 + a.option)}. ${q.options[a.option] ?? ""}` : a.text;
 }
 
