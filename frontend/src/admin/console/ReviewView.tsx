@@ -1,0 +1,58 @@
+import { ActionIcon, Anchor, Badge, Group, Stack, Text } from "@mantine/core";
+import { useState } from "react";
+import AnswerCards from "./AnswerCards";
+import { uncheckedCount } from "./check";
+import CheckDrawer from "./CheckDrawer";
+import { AudioControls, MediaPreview, QuestionBox } from "./common";
+import type { PanelProps } from "./types";
+import { useConsoleHotkeys } from "./useConsoleHotkeys";
+
+/** Review of a free-input round: arrows drive the hall screen; «Показать ответ» is in the column. */
+export default function ReviewView({ view, send }: PanelProps) {
+  const [checkOpen, setCheckOpen] = useState(false);
+  const round = view.quiz.rounds[view.state.round_index];
+  const free = view.state.free;
+  const index = free?.review_index ?? 0;
+  const total = round?.questions.length ?? 0;
+  const goto = (target: number) => () => send({ type: "review_goto", index: target });
+  useConsoleHotkeys([
+    ["arrowleft", free && index > 0 ? goto(index - 1) : null],
+    ["arrowright", free && index < total - 1 ? goto(index + 1) : null],
+  ]);
+
+  if (!round || !free) return null;
+  const q = round.questions[index];
+  const reference =
+    q.options.length > 0 && q.correct_option !== null
+      ? `${String.fromCharCode(65 + q.correct_option)}. ${q.options[q.correct_option]}`
+      : q.answer || "—";
+
+  return (
+    <Stack gap="md">
+      <Group gap="sm">
+        <ActionIcon size={40} variant="default" disabled={index === 0} title="Клавиша ←" onClick={goto(index - 1)}>
+          ‹
+        </ActionIcon>
+        <Text fw={700} fz="lg">
+          Разбор · вопрос {index + 1} из {total} · номинал {q.nominal}
+        </Text>
+        <ActionIcon size={40} variant="default" disabled={index >= total - 1} title="Клавиша →" onClick={goto(index + 1)}>
+          ›
+        </ActionIcon>
+        <Badge size="lg" variant="light" color={free.answer_shown ? "green" : "gray"}>
+          На экране: вопрос {free.answer_shown ? "с ответом" : "без ответа"}
+        </Badge>
+      </Group>
+
+      <QuestionBox text={q.text} answer={reference} />
+      <MediaPreview media={q.media} />
+      {q.media?.kind === "audio" && <AudioControls send={send} />}
+
+      <AnswerCards view={view} send={send} questionIndex={index} />
+      <Anchor component="button" type="button" size="sm" ta="left" onClick={() => setCheckOpen(true)}>
+        Вся таблица проверки · не проверено: {uncheckedCount(view)}
+      </Anchor>
+      <CheckDrawer view={view} send={send} opened={checkOpen} onClose={() => setCheckOpen(false)} />
+    </Stack>
+  );
+}

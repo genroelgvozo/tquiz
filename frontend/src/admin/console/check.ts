@@ -1,4 +1,4 @@
-import type { AdminView } from "../../lib/types";
+import type { AdminCommand, AdminView, Answer, QuestionData } from "../../lib/types";
 
 /** Whether the team's answer has content (text or a chosen option). */
 export function hasAnswer(a: { text: string; option: number | null } | undefined): boolean {
@@ -19,4 +19,14 @@ export function uncheckedCount(view: AdminView): number {
     }
   }
   return n;
+}
+
+/** The answer as the host reads it: text, or «B. option text» for a choice. */
+export function answerLabel(q: Pick<QuestionData, "options">, a: Answer): string {
+  return a.option !== null ? `${String.fromCharCode(65 + a.option)}. ${q.options[a.option] ?? ""}` : a.text;
+}
+
+/** The `mark` command for ✓ / ✗: clicking the active mark clears it. Carries the answer the host saw. */
+export function markCommand(questionId: number, teamId: string, a: Answer, current: boolean | null, value: boolean): AdminCommand {
+  return { type: "mark", question_id: questionId, team_id: teamId, correct: current === value ? null : value, text: a.text, option: a.option };
 }

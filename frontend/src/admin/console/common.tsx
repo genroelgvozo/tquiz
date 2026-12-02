@@ -1,5 +1,8 @@
-import { Button, Group, Paper, Text } from "@mantine/core";
+import { Button, Group, Image, Paper, Text } from "@mantine/core";
 import type { ReactNode } from "react";
+import { useTicker } from "../../lib/clock";
+import { typedChars } from "../../lib/typing";
+import type { MediaRef, TypingView } from "../../lib/types";
 import type { PanelProps } from "./types";
 
 /**
@@ -9,7 +12,7 @@ import type { PanelProps } from "./types";
 export function QuestionBox(props: { text: string; answer: ReactNode; typed?: number; children?: ReactNode }) {
   const { text, typed } = props;
   return (
-    <Paper bg="gray.0" p="sm" lh={1.45} style={{ whiteSpace: "pre-wrap" }}>
+    <Paper bg="gray.0" p="md" fz={24} lh={1.35} style={{ whiteSpace: "pre-wrap" }}>
       {!text ? (
         <Text span c="dimmed" inherit>
           (без текста)
@@ -25,11 +28,24 @@ export function QuestionBox(props: { text: string; answer: ReactNode; typed?: nu
         </>
       )}
       {props.children}
-      <Text c="green.8" fw={600} mt="xs">
+      <Text fz="lg" fw={700} c="green.8" mt="xs" lh={1.35}>
         Ответ: {props.answer}
       </Text>
     </Paper>
   );
+}
+
+/** The question while the screen is printing it: redrawn as the printed part grows. */
+export function PrintingQuestionBox(props: { text: string; answer: ReactNode; typing: TypingView; now: () => number }) {
+  useTicker(100);
+  const typed = typedChars(props.typing, props.now(), props.text.length);
+  return <QuestionBox text={props.text} answer={props.answer} typed={typed} />;
+}
+
+/** Small preview of the question picture. Audio has no picture: AudioControls drives it. */
+export function MediaPreview({ media }: { media: MediaRef | null }) {
+  if (!media || media.kind !== "image") return null;
+  return <Image src={media.url} mah={160} w="auto" fit="contain" alt="" />;
 }
 
 /** Play / pause / restart for the question's audio on the hall screen. */

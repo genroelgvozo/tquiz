@@ -1,0 +1,78 @@
+import { ActionIcon, Anchor, Box, Group, List, Stack, Text } from "@mantine/core";
+import { useState } from "react";
+import { PhaseTimerBar } from "../../components/PhaseTimerBar";
+import { useServerClock } from "../../lib/clock";
+import { confirmDialog } from "../dialogs";
+import AnswerCards from "./AnswerCards";
+import { uncheckedCount } from "./check";
+import CheckDrawer from "./CheckDrawer";
+import { AudioControls, MediaPreview, QuestionBox } from "./common";
+import { freeNavConfirm } from "./freeNav";
+import type { PanelProps } from "./types";
+import { useConsoleHotkeys } from "./useConsoleHotkeys";
+
+/** The open free-input question: arrows, text, answer, timer bar, team answers. Timer buttons live in the column. */
+export default function FreeQuestionView({ view, send }: PanelProps) {
+  const now = useServerClock(view.now);
+  const [checkOpen, setCheckOpen] = useState(false);
+  const round = view.quiz.rounds[view.state.round_index];
+  const free = view.state.free;
+  const index = free?.index ?? 0;
+  const total = round?.questions.length ?? 0;
+
+  // ← / → ask first when the move closes a running timer or reopens a question
+  const go = async (target: number) => {
+    const spec = freeNavConfirm(view, target);
+    if (spec && !(await confirmDialog(spec))) return;
+    send({ type: "open_question", index: target });
+  };
+  useConsoleHotkeys([
+    ["arrowleft", free && index > 0 ? () => void go(index - 1) : null],
+    ["arrowright", free && index < total - 1 ? () => void go(index + 1) : null],
+  ]);
+
+  if (!round || !free) return null;
+  const q = round.questions[free.index];
+
+  return (
+    <Stack gap="md">
+      <Group gap="sm">
+        <ActionIcon size={40} variant="default" disabled={index === 0} title="Клавиша ←" onClick={() => void go(index - 1)}>
+          ‹
+        </ActionIcon>
+        <Text fw={700} fz="lg">
+          Вопрос {index + 1} из {total} · номинал {q.nominal}
+        </Text>
+        <ActionIcon size={40} variant="default" disabled={index >= total - 1} title="Клавиша →" onClick={() => void go(index + 1)}>
+          ›
+        </ActionIcon>
+      </Group>
+
+      <QuestionBox text={q.text} answer={q.answer || "—"}>
+        {q.options.length > 0 && (
+          <List type="ordered" listStyleType="upper-alpha" size="md" mt="xs" style={{ whiteSpace: "normal" }}>
+            {q.options.map((o, i) => (
+              <List.Item key={i} fw={i === q.correct_option ? 700 : 400}>
+                {o} {i === q.correct_option && "✓"}
+              </List.Item>
+            ))}
+          </List>
+        )}
+      </QuestionBox>
+
+      <MediaPreview media={q.media} />
+      {q.media?.kind === "audio" && <AudioControls send={send} />}
+
+      {/* the timer bar is shared with the hall screen; .light-timer recolours it for the light admin */}
+      <Box className="light-timer">
+        <PhaseTimerBar timer={free.timer} now={now} />
+      </Box>
+
+      <AnswerCards view={view} send={send} questionIndex={free.index} />
+      <Anchor component="button" type="button" size="sm" ta="left" onClick={() => setCheckOpen(true)}>
+        Вся таблица проверки · не проверено: {uncheckedCount(view)}
+      </Anchor>
+      <CheckDrawer view={view} send={send} opened={checkOpen} onClose={() => setCheckOpen(false)} />
+    </Stack>
+  );
+}

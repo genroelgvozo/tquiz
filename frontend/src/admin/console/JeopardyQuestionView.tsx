@@ -1,0 +1,91 @@
+import { Alert, Stack, Text } from "@mantine/core";
+import { useServerClock } from "../../lib/clock";
+import { typedChars } from "../../lib/typing";
+import type { QuestionData, TypingView } from "../../lib/types";
+import { AudioControls, MediaPreview, PrintingQuestionBox, QuestionBox } from "./common";
+import type { PanelProps } from "./types";
+
+/** The open «Своя игра» question: text, answer, media and one line of what is going on. No action buttons: they live in the column. */
+export default function JeopardyQuestionView({ view, send }: PanelProps) {
+  const now = useServerClock(view.now);
+  const round = view.quiz.rounds[view.state.round_index];
+  const j = view.state.jeopardy;
+  if (!round || !j) return null;
+
+  const teams = view.state.teams;
+  const name = (id: string | null) => teams.find((t) => t.id === id)?.name ?? "—";
+  let current: QuestionData | undefined;
+  let currentCat = "";
+  for (const c of round.categories) {
+    const found = c.questions.find((q) => q.id === j.question_id);
+    if (found) {
+      current = found;
+      currentCat = c.name;
+    }
+  }
+  if (!current) return <Text c="dimmed">Выберите вопрос в сетке.</Text>;
+
+  // the screen prints a plain question letter by letter: the host sees how far it got
+  const typing: TypingView | null =
+    round.typewriter && j.phase === "question" && !current.is_secret
+      ? { base: j.typed_base, since: j.typing_since, speed: round.type_speed }
+      : null;
+  const answer = current.answer || "—";
+  const firstAt = j.buzzes[0]?.at ?? 0;
+
+  let status: React.ReactNode = null;
+  if (j.phase === "question") {
+    if (j.answering_team_id) {
+      status = (
+        <>
+          Отвечает: <b>{name(j.answering_team_id)}</b>
+          {j.buzzes.length > 1 && (
+            <Text span c="dimmed" inherit>
+              {" · "}
+              {j.buzzes
+                .slice(1)
+                .map((b) => `${name(b.team_id)} +${(b.at - firstAt).toFixed(2).replace(".", ",")} с`)
+                .join(", ")}
+            </Text>
+          )}
+        </>
+      );
+    } else if (j.starts_at !== null) status = "Вопрос раскрывается на экране…";
+    else if (j.buttons === "bar") status = "Полоска идёт…";
+    else
+      status = (
+        <>
+          Кнопки открыты — ждём нажатия
+          {j.excluded.length > 0 && (
+            <Text span c="dimmed" inherit>
+              {" "}
+              (уже отвечали: {j.excluded.map(name).join(", ")})
+            </Text>
+          )}
+        </>
+      );
+  }
+
+  return (
+    <Stack gap="md">
+      <Text fw={600} c="dimmed">
+        {currentCat} · {current.value}
+        {current.is_secret && " · секрет"}
+      </Text>
+      {typing && typing.since !== null ? (
+        <PrintingQuestionBox text={current.text} answer={answer} typing={typing} now={now} />
+      ) : (
+        <QuestionBox text={current.text} answer={answer} typed={typing ? typedChars(typing, now(), current.text.length) : undefined} />
+      )}
+      <MediaPreview media={current.media} />
+      {current.media?.kind === "audio" && <AudioControls send={send} />}
+      {status && (
+        <Alert color="yellow" variant="light">
+          <Text fz="xl" fw={600}>
+            {status}
+          </Text>
+        </Alert>
+      )}
+    </Stack>
+  );
+}

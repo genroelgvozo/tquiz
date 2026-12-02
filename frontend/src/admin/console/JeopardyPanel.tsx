@@ -1,21 +1,13 @@
 import { Alert, Box, Button, Grid, Group, Kbd, Paper, Select, Stack, Text } from "@mantine/core";
-import type { ReactNode } from "react";
 import type { QuestionData, TypingView } from "../../lib/types";
 import { layoutBoard } from "../../lib/board";
-import { useServerClock, useTicker } from "../../lib/clock";
+import { useServerClock } from "../../lib/clock";
 import { typedChars } from "../../lib/typing";
 import { confirmDialog } from "../dialogs";
 import { SectionLabel } from "../ui";
-import { AudioControls, QuestionBox } from "./common";
+import { AudioControls, PrintingQuestionBox, QuestionBox } from "./common";
 import type { PanelProps } from "./types";
 import { useConsoleHotkeys } from "./useConsoleHotkeys";
-
-/** The question while the screen is printing it: redrawn as the printed part grows. */
-function PrintingQuestionBox(props: { text: string; answer: ReactNode; typing: TypingView; now: () => number }) {
-  useTicker(100);
-  const typed = typedChars(props.typing, props.now(), props.text.length);
-  return <QuestionBox text={props.text} answer={props.answer} typed={typed} />;
-}
 
 export default function JeopardyPanel({ view, send }: PanelProps) {
   const now = useServerClock(view.now);
