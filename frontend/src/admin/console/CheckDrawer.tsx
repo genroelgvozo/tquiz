@@ -3,7 +3,7 @@ import { answerLabel, hasAnswer, markCommand } from "./check";
 import type { PanelProps } from "./types";
 
 /** The full check table: every opened question x team, with ✓ / ✗ per answer. */
-export function CheckTableBody({ view, send }: PanelProps) {
+function CheckTableBody({ view, send }: PanelProps) {
   const round = view.state.round_index >= 0 ? view.quiz.rounds[view.state.round_index] : undefined;
   const free = view.state.free;
   if (!round || !free) return null;

@@ -50,6 +50,8 @@ export default function AdminApp() {
 
 function AdminRoutes() {
   const [admin, setAdmin] = useState<boolean | null>(null);
+  // the console takes the whole window: no app header there
+  const consolePage = useMatch("/admin/game") !== null;
 
   const check = () => {
     api<{ admin: boolean }>("GET", "/api/auth/me")
@@ -70,6 +72,7 @@ function AdminRoutes() {
         <Login onLogin={check} />
       </Box>
     );
+  if (consolePage) return <Console />;
 
   return (
     <AppShell header={{ height: 52 }} padding="md" bg="gray.0" fz="sm">
@@ -92,7 +95,6 @@ function AdminRoutes() {
           <Routes>
             <Route index element={<QuizList />} />
             <Route path="quiz/:id" element={<QuizEditor />} />
-            <Route path="game" element={<Console />} />
           </Routes>
         </Container>
       </AppShell.Main>

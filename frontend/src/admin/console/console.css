@@ -1,48 +1,5 @@
 /* Console pieces Mantine has no component for. */
 
-/* compact jeopardy board: category name + one cell per value */
-.mini-grid {
-  display: grid;
-  gap: 3px;
-  font-size: var(--mantine-font-size-xs);
-  margin-bottom: var(--mantine-spacing-sm);
-}
-
-.mini-grid .cat {
-  padding: 5px 4px;
-  color: var(--mantine-color-gray-7);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mini-grid button {
-  border: none;
-  background: var(--mantine-color-gray-1);
-  color: var(--mantine-color-dark-7);
-  border-radius: var(--mantine-radius-sm);
-  padding: 6px 0;
-  font-size: var(--mantine-font-size-xs);
-}
-
-.mini-grid button:hover:not(:disabled) {
-  background: var(--mantine-color-gray-3);
-}
-
-.mini-grid button:disabled {
-  color: var(--mantine-color-gray-5);
-}
-
-.mini-grid button.played {
-  background: transparent;
-  color: var(--mantine-color-gray-4);
-}
-
-.mini-grid button.current {
-  background: var(--mantine-color-dark-7);
-  color: var(--mantine-color-white);
-}
-
 /* PhaseTimerBar is shared with the hall screen; recolour its muted texts for the light admin */
 .light-timer .phase-timer-hint,
 .light-timer .phase-timer.status-finished .phase-timer-label,

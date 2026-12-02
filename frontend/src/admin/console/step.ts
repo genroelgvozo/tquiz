@@ -1,15 +1,11 @@
-// Pure rules for the console's flow row: the step button, the "⋯" menu and their confirmations.
+// Pure rules for the console: what the right action column shows (the main button, its keys,
+// the secondary buttons), the "⋯" menu and the step confirmations.
 // No React or Mantine here: tests run these with node:test.
 import type { AdminCommand, AdminView, RoundData } from "../../lib/types";
 import { ROUND_KINDS } from "../roundKinds.ts";
 import { uncheckedCount } from "./check.ts";
 
 export type StepAction = "start_game" | "start_round" | "next_round" | "start_review" | "finish_game" | "close_game";
-export interface StepButton {
-  action: StepAction;
-  label: string;
-  highlighted: boolean;
-}
 export interface MenuItem {
   action: StepAction;
   label: string;
@@ -63,32 +59,6 @@ function freeTotal(view: AdminView): number {
   return currentRound(view)?.questions.length ?? 0;
 }
 
-function nextOrFinish(view: AdminView, highlighted: boolean): StepButton {
-  return isLastRound(view)
-    ? { action: "finish_game", label: "Завершить игру", highlighted }
-    : { action: "next_round", label: "След. тур →", highlighted };
-}
-
-export function stepButton(view: AdminView): StepButton {
-  const st = view.state;
-  switch (st.stage) {
-    case "lobby":
-      return { action: "start_game", label: "Старт", highlighted: true };
-    case "intro":
-      return { action: "start_round", label: "Начать тур", highlighted: true };
-    case "jeopardy":
-      return nextOrFinish(view, !roundProgress(view).unfinished);
-    case "free": {
-      const free = st.free;
-      const last = freeTotal(view) - 1;
-      if (free?.phase === "review") return nextOrFinish(view, free.review_index === last && free.answer_shown);
-      return { action: "start_review", label: "Начать разбор", highlighted: !!free && free.index === last && free.timer.status === "finished" };
-    }
-    case "finished":
-      return { action: "close_game", label: "Закрыть игру", highlighted: true };
-  }
-}
-
 export type HotkeyName = "space" | "escape" | "plus" | "minus";
 export type Run =
   | { type: "step"; action: StepAction } // via stepConfirm; close_game goes through the API
@@ -128,7 +98,7 @@ const slot = (button: ColumnButton): MainSlot => ({ kind: "button", button });
 const placeholder = (text: string): MainSlot => ({ kind: "placeholder", text });
 const plan = (main: MainSlot, secondary: ColumnButton[] = [], skipQuestion = false): ColumnPlan => ({ main, secondary, skipQuestion });
 
-function nextOrFinishButton(view: AdminView): ColumnButton {
+function nextOrFinish(view: AdminView): ColumnButton {
   return isLastRound(view) ? stepBtn("finish_game", "Завершить игру") : stepBtn("next_round", "След. тур →");
 }
 
@@ -144,7 +114,7 @@ function jeopardyPlan(view: AdminView): ColumnPlan {
   const reveal = [sendBtn("reveal", "Показать ответ", { type: "reveal" }, [], "default")];
   switch (jp.phase) {
     case "board":
-      return roundProgress(view).unfinished ? plan(placeholder("Выберите вопрос в сетке")) : plan(slot(nextOrFinishButton(view)));
+      return roundProgress(view).unfinished ? plan(placeholder("Выберите вопрос в сетке")) : plan(slot(nextOrFinish(view)));
     case "answer":
       return plan(slot(sendBtn("to_board", "К сетке →", { type: "to_board" }, ["space", "escape"], "main")));
     case "secret": {
@@ -179,7 +149,7 @@ function freePlan(view: AdminView): ColumnPlan {
       const index = free.review_index + 1;
       return plan(slot(sendBtn(`review_goto:${index}`, "Следующий вопрос →", { type: "review_goto", index }, ["space"], "main")));
     }
-    return plan(slot(nextOrFinishButton(view)));
+    return plan(slot(nextOrFinish(view)));
   }
   const t = free.timer.status;
   const extra = [
