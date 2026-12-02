@@ -1,14 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { AdminView, RoundKind, TimerStatus } from "../src/lib/types.ts";
-import { menuItems, roundProgress, stageTitle, stepButton, stepConfirm } from "../src/admin/console/step.ts";
+import type { AdminView, JeopardyState, RoundKind, TimerStatus } from "../src/lib/types.ts";
+import { columnPlan, menuItems, planKey, roundProgress, stageTitle, stepConfirm } from "../src/admin/console/step.ts";
+import type { ColumnButton } from "../src/admin/console/step.ts";
 
 const TITLES = ["Разминка", "Литература", "Финал"];
 
 function round(kind: RoundKind, i: number) {
   if (kind === "jeopardy") {
-    const qs = (base: number) => [1, 2, 3].map((n) => ({ id: base + n }));
-    return { kind, title: TITLES[i], categories: [{ questions: qs(i * 10) }, { questions: qs(i * 10 + 3) }], questions: [] };
+    const qs = (base: number) => [1, 2, 3].map((n) => ({ id: base + n, value: n * 100 }));
+    return { kind, title: TITLES[i], minus_on_wrong: true, categories: [{ questions: qs(i * 10) }, { questions: qs(i * 10 + 3) }], questions: [] };
   }
   return { kind, title: TITLES[i], categories: [], questions: [1, 2, 3].map((n) => ({ id: i * 10 + n })) };
 }
@@ -17,7 +18,7 @@ interface Opts {
   stage: AdminView["state"]["stage"];
   round_index?: number;
   kinds?: RoundKind[];
-  jeopardy?: { phase: string; played: number[] };
+  jeopardy?: Partial<JeopardyState>;
   free?: Partial<{
     phase: "question" | "review";
     index: number;
@@ -38,8 +39,14 @@ function view(o: Opts): AdminView {
     state: {
       stage: o.stage,
       round_index: o.round_index ?? -1,
-      teams: [{ id: "a" }],
-      jeopardy: o.jeopardy ?? null,
+      teams: [
+        { id: "a", name: "Котики" },
+        { id: "b", name: "Бобры" },
+        { id: "c", name: "Совы" },
+      ],
+      jeopardy: o.jeopardy
+        ? { phase: "board", played: [], chooser_team_id: "a", question_id: null, answering_team_id: null, excluded: [], starts_at: null, buttons: "closed", ...o.jeopardy }
+        : null,
       free: f
         ? {
             phase: f.phase ?? "question",
@@ -57,25 +64,15 @@ function view(o: Opts): AdminView {
 }
 
 const ALL_J = [1, 2, 3, 4, 5, 6];
-const jView = (phase: string, played: number[], round_index = 0) => view({ stage: "jeopardy", round_index, jeopardy: { phase, played } });
+const jView = (phase: string, played: number[], round_index = 0, extra: Partial<JeopardyState> = {}) =>
+  view({ stage: "jeopardy", round_index, jeopardy: { phase, played, ...extra } as Partial<JeopardyState> });
 const fView = (free: Opts["free"], round_index = 1, kinds?: RoundKind[]) => view({ stage: "free", round_index, free, kinds });
 
-test("lobby: Старт, highlighted, menu has close_game", () => {
-  const v = view({ stage: "lobby" });
-  assert.deepEqual(stepButton(v), { action: "start_game", label: "Старт", highlighted: true });
-  assert.deepEqual(menuItems(v), [{ action: "close_game", label: "Закрыть игру" }]);
-  assert.equal(stageTitle(v), "Лобби · Демо-квиз");
-});
-
-test("intro: Начать тур; menu: Пропустить тур + Завершить игру; last round menu has only Завершить игру", () => {
-  const v = view({ stage: "intro", round_index: 0 });
-  assert.deepEqual(stepButton(v), { action: "start_round", label: "Начать тур", highlighted: true });
-  assert.deepEqual(menuItems(v), [
-    { action: "next_round", label: "Пропустить тур" },
-    { action: "finish_game", label: "Завершить игру" },
-  ]);
-  assert.equal(stageTitle(v), "Тур 1 из 3 · Заставка · Разминка");
-  assert.deepEqual(menuItems(view({ stage: "intro", round_index: 2 })), [{ action: "finish_game", label: "Завершить игру" }]);
+test("stageTitle: lobby, intro, jeopardy, review", () => {
+  assert.equal(stageTitle(view({ stage: "lobby" })), "Лобби · Демо-квиз");
+  assert.equal(stageTitle(view({ stage: "intro", round_index: 0 })), "Тур 1 из 3 · Заставка · Разминка");
+  assert.equal(stageTitle(jView("board", [1, 2])), "Тур 1 из 3 · Своя игра · Разминка");
+  assert.equal(stageTitle(fView({ phase: "review", review_index: 2, answer_shown: true })), "Тур 2 из 3 · Свободный ввод · Разбор · Литература");
 });
 
 test("round without a title is called Без названия", () => {
@@ -84,74 +81,18 @@ test("round without a title is called Без названия", () => {
   assert.equal(stageTitle(v), "Тур 1 из 3 · Заставка · Без названия");
 });
 
-test("jeopardy mid-round: След. тур →, not highlighted; menu: Завершить игру", () => {
-  const v = jView("board", [1, 2]);
-  assert.deepEqual(stepButton(v), { action: "next_round", label: "След. тур →", highlighted: false });
-  assert.deepEqual(menuItems(v), [{ action: "finish_game", label: "Завершить игру" }]);
-  assert.equal(stageTitle(v), "Тур 1 из 3 · Своя игра · Разминка");
-  assert.equal(roundProgress(v).unfinished, true);
-});
-
-test("jeopardy all played but last question open (phase question or secret): not highlighted, unfinished", () => {
-  for (const phase of ["question", "secret"]) {
-    const v = jView(phase, ALL_J);
-    assert.equal(stepButton(v).highlighted, false, phase);
-    assert.equal(roundProgress(v).unfinished, true, phase);
-  }
-});
-
-test("jeopardy all played, phase board or answer: highlighted, finished", () => {
-  for (const phase of ["board", "answer"]) {
-    const v = jView(phase, ALL_J);
-    assert.equal(stepButton(v).highlighted, true, phase);
-    assert.equal(roundProgress(v).unfinished, false, phase);
-  }
-});
-
-test("jeopardy in last round: Завершить игру", () => {
-  const v = jView("board", [21], 2);
-  assert.deepEqual(stepButton(v), { action: "finish_game", label: "Завершить игру", highlighted: false });
-  assert.deepEqual(menuItems(v), []);
-});
-
-test("free questions: Начать разбор highlighted only on last question with finished timer", () => {
-  assert.deepEqual(stepButton(fView({ index: 2, timer: "finished" })), { action: "start_review", label: "Начать разбор", highlighted: true });
-  assert.equal(stepButton(fView({ index: 2, timer: "idle" })).highlighted, false);
-  assert.equal(stepButton(fView({ index: 1, timer: "finished" })).highlighted, false);
-  assert.deepEqual(menuItems(fView({ index: 0 })), [
-    { action: "next_round", label: "След. тур без разбора" },
-    { action: "finish_game", label: "Завершить игру" },
-  ]);
-});
-
-test("free questions in last round: menu has only Завершить игру", () => {
-  const v = fView({ index: 0 }, 2, ["jeopardy", "jeopardy", "free"]);
-  assert.equal(stepButton(v).action, "start_review");
-  assert.deepEqual(menuItems(v), [{ action: "finish_game", label: "Завершить игру" }]);
-});
-
-test("free review: След. тур → highlighted when last question answer shown", () => {
-  const done = fView({ phase: "review", review_index: 2, answer_shown: true });
-  assert.deepEqual(stepButton(done), { action: "next_round", label: "След. тур →", highlighted: true });
-  assert.equal(stepButton(fView({ phase: "review", review_index: 1, answer_shown: true })).highlighted, false);
-  assert.equal(stepButton(fView({ phase: "review", review_index: 2, answer_shown: false })).highlighted, false);
-  assert.deepEqual(menuItems(done), [{ action: "finish_game", label: "Завершить игру" }]);
-  assert.equal(stageTitle(done), "Тур 2 из 3 · Свободный ввод · Разбор · Литература");
-
-  const last = fView({ phase: "review", review_index: 2, answer_shown: true }, 2, ["jeopardy", "jeopardy", "free"]);
-  assert.deepEqual(stepButton(last), { action: "finish_game", label: "Завершить игру", highlighted: true });
-  assert.deepEqual(menuItems(last), []);
+test("roundProgress: jeopardy unfinished while cells left or question open", () => {
+  assert.equal(roundProgress(jView("board", [1, 2])).unfinished, true);
+  for (const phase of ["question", "secret"]) assert.equal(roundProgress(jView(phase, ALL_J)).unfinished, true, phase);
+  for (const phase of ["board", "answer"]) assert.equal(roundProgress(jView(phase, ALL_J)).unfinished, false, phase);
 });
 
 test("free questions title has no Разбор", () => {
   assert.equal(stageTitle(fView({ index: 0 })), "Тур 2 из 3 · Свободный ввод · Литература");
 });
 
-test("finished: Закрыть игру highlighted, empty menu; title Игра окончена", () => {
-  const v = view({ stage: "finished", round_index: 2 });
-  assert.deepEqual(stepButton(v), { action: "close_game", label: "Закрыть игру", highlighted: true });
-  assert.deepEqual(menuItems(v), []);
-  assert.equal(stageTitle(v), "Игра окончена");
+test("finished: title Игра окончена", () => {
+  assert.equal(stageTitle(view({ stage: "finished", round_index: 2 })), "Игра окончена");
 });
 
 test("stepConfirm: next_round from intro is null", () => {
@@ -216,4 +157,156 @@ test("stepConfirm: close_game", () => {
 test("stepConfirm: start_game and start_round are null", () => {
   assert.equal(stepConfirm(view({ stage: "lobby" }), "start_game"), null);
   assert.equal(stepConfirm(view({ stage: "intro", round_index: 0 }), "start_round"), null);
+});
+
+// ---------- column plan ----------
+
+const main = (v: AdminView) => columnPlan(v).main;
+const btn = (key: string, label: string, run: ColumnButton["run"], keys: ColumnButton["keys"], tone: ColumnButton["tone"] = "main"): ColumnButton => ({ key, label, run, keys, tone });
+const step = (action: string) => ({ type: "step", action }) as ColumnButton["run"];
+const send = (command: object) => ({ type: "send", command }) as ColumnButton["run"];
+const stepSlot = (action: string, label: string) => ({ kind: "button", button: btn(action, label, step(action), []) });
+
+test("lobby / intro / finished: step buttons without keys", () => {
+  assert.deepEqual(main(view({ stage: "lobby" })), stepSlot("start_game", "Старт"));
+  assert.deepEqual(main(view({ stage: "intro", round_index: 0 })), stepSlot("start_round", "Начать тур"));
+  assert.deepEqual(main(view({ stage: "finished", round_index: 2 })), stepSlot("close_game", "Закрыть игру"));
+  for (const v of [view({ stage: "lobby" }), view({ stage: "intro", round_index: 0 }), view({ stage: "finished", round_index: 2 })]) {
+    assert.deepEqual(columnPlan(v).secondary, []);
+    assert.equal(columnPlan(v).skipQuestion, false);
+  }
+});
+
+test("jeopardy board: placeholder while cells are left, step when all played", () => {
+  assert.deepEqual(main(jView("board", [1, 2])), { kind: "placeholder", text: "Выберите вопрос в сетке" });
+  assert.deepEqual(main(jView("board", ALL_J)), stepSlot("next_round", "След. тур →"));
+  assert.deepEqual(main(jView("board", [21, 22, 23, 24, 25, 26], 2)), stepSlot("finish_game", "Завершить игру"));
+});
+
+test("jeopardy answer: К сетке → on Space and Esc, even when all played", () => {
+  for (const played of [[1], ALL_J])
+    assert.deepEqual(main(jView("answer", played)), { kind: "button", button: btn("to_board", "К сетке →", send({ type: "to_board" }), ["space", "escape"]) });
+});
+
+test("jeopardy question: open buttons while revealing or bar, placeholder when open", () => {
+  const q = { question_id: 2 };
+  const open = { kind: "button", button: btn("open_buttons", "Открыть кнопки", send({ type: "open_buttons" }), ["space"]) };
+  assert.deepEqual(main(jView("question", [2], 0, { ...q, starts_at: 100 })), open);
+  assert.deepEqual(main(jView("question", [2], 0, { ...q, buttons: "bar" })), open);
+  assert.deepEqual(main(jView("question", [2], 0, { ...q, buttons: "open" })), { kind: "placeholder", text: "Ждём нажатия…" });
+});
+
+test("jeopardy question: judge pair with value, minus only when on", () => {
+  const v = jView("question", [2], 0, { question_id: 2, buttons: "locked", answering_team_id: "b" });
+  const plan = columnPlan(v);
+  assert.equal(plan.main.kind, "judge");
+  if (plan.main.kind !== "judge") return;
+  assert.deepEqual(plan.main.ok, btn("judge_ok", "✓ Верно +200", send({ type: "judge", correct: true }), ["plus"], "ok"));
+  assert.deepEqual(plan.main.no, btn("judge_no", "✗ Неверно \u2212200", send({ type: "judge", correct: false }), ["minus"], "no"));
+  v.quiz.rounds[0].minus_on_wrong = false;
+  const plain = columnPlan(v).main;
+  assert.equal(plain.kind === "judge" && plain.no.label, "✗ Неверно");
+});
+
+test("jeopardy question: secondary is the same in all question states", () => {
+  const reveal = [btn("reveal", "Показать ответ", send({ type: "reveal" }), [], "default")];
+  const states: Partial<JeopardyState>[] = [
+    { question_id: 2, starts_at: 100 },
+    { question_id: 2, buttons: "open" },
+    { question_id: 2, buttons: "locked", answering_team_id: "b" },
+  ];
+  for (const extra of states) {
+    const plan = columnPlan(jView("question", [2], 0, extra));
+    assert.deepEqual(plan.secondary, reveal);
+    assert.equal(plan.skipQuestion, true);
+  }
+});
+
+test("jeopardy secret: recipients exclude the chooser", () => {
+  const plan = columnPlan(jView("secret", [2], 0, { question_id: 2, chooser_team_id: "a" }));
+  assert.equal(plan.main.kind, "recipients");
+  if (plan.main.kind !== "recipients") return;
+  assert.deepEqual(plan.main.buttons.map((b) => b.label), ["Бобры", "Совы"]);
+  assert.deepEqual(plan.main.buttons[0], btn("recipient:b", "Бобры", send({ type: "set_secret_recipient", team_id: "b" }), [], "default"));
+  assert.deepEqual(plan.main.buttons[1].run, send({ type: "set_secret_recipient", team_id: "c" }));
+  assert.deepEqual(plan.secondary, []);
+  assert.equal(plan.skipQuestion, true);
+});
+
+test("free questions: timer cycle, then next question or review", () => {
+  const idle = columnPlan(fView({ index: 0, timer: "idle" }));
+  assert.deepEqual(idle.main, { kind: "button", button: btn("timer_start", "▶ Запустить таймер", send({ type: "timer_start" }), ["space"]) });
+  assert.deepEqual(idle.secondary, []);
+  const sec = [
+    btn("timer_add", "+10 с", send({ type: "timer_add" }), [], "default"),
+    btn("timer_finish", "Завершить", send({ type: "timer_finish" }), [], "default"),
+  ];
+  const running = columnPlan(fView({ index: 2, timer: "running" }));
+  assert.deepEqual(running.main, { kind: "button", button: btn("timer_pause", "⏸ Пауза", send({ type: "timer_pause" }), ["space"]) });
+  assert.deepEqual(running.secondary, sec);
+  const paused = columnPlan(fView({ index: 2, timer: "paused" }));
+  assert.deepEqual(paused.main, { kind: "button", button: btn("timer_resume", "▶ Продолжить", send({ type: "timer_resume" }), ["space"]) });
+  assert.deepEqual(paused.secondary, sec);
+  assert.deepEqual(main(fView({ index: 0, timer: "finished" })), {
+    kind: "button",
+    button: btn("free_goto:1", "Следующий вопрос →", { type: "free_goto", index: 1 }, ["space"]),
+  });
+  assert.deepEqual(main(fView({ index: 2, timer: "finished" })), stepSlot("start_review", "Начать разбор"));
+});
+
+test("review: show answer, next question, then next round", () => {
+  assert.deepEqual(main(fView({ phase: "review", review_index: 0, answer_shown: false })), {
+    kind: "button",
+    button: btn("review_show_answer", "Показать ответ", send({ type: "review_show_answer" }), []),
+  });
+  assert.deepEqual(main(fView({ phase: "review", review_index: 0, answer_shown: true })), {
+    kind: "button",
+    button: btn("review_goto:1", "Следующий вопрос →", send({ type: "review_goto", index: 1 }), ["space"]),
+  });
+  assert.deepEqual(main(fView({ phase: "review", review_index: 2, answer_shown: true })), stepSlot("next_round", "След. тур →"));
+  assert.deepEqual(main(fView({ phase: "review", review_index: 2, answer_shown: true }, 2, ["jeopardy", "jeopardy", "free"])), stepSlot("finish_game", "Завершить игру"));
+});
+
+test("step actions never have keys", () => {
+  const views = [
+    view({ stage: "lobby" }),
+    view({ stage: "intro", round_index: 0 }),
+    jView("board", ALL_J),
+    jView("board", [21, 22, 23, 24, 25, 26], 2),
+    fView({ index: 2, timer: "finished" }),
+    fView({ phase: "review", review_index: 2, answer_shown: true }),
+    view({ stage: "finished", round_index: 2 }),
+  ];
+  for (const v of views) {
+    const p = columnPlan(v);
+    const all = [...p.secondary, ...(p.main.kind === "button" ? [p.main.button] : [])];
+    for (const b of all) if (b.run.type === "step") assert.deepEqual(b.keys, [], b.key);
+  }
+});
+
+test("planKey changes when the timer finishes by itself", () => {
+  assert.notEqual(planKey(columnPlan(fView({ index: 2, timer: "running" }))), planKey(columnPlan(fView({ index: 2, timer: "finished" }))));
+  assert.equal(planKey(columnPlan(fView({ index: 0 }))), planKey(columnPlan(fView({ index: 0 }))));
+});
+
+test("menu: steps that are not the main button", () => {
+  const item = (action: string, label: string) => ({ action, label });
+  const finish = item("finish_game", "Завершить игру");
+  const next = item("next_round", "След. тур →");
+  const noReview = item("next_round", "След. тур без разбора");
+  const review = item("start_review", "Начать разбор");
+  assert.deepEqual(menuItems(view({ stage: "lobby" })), [item("close_game", "Закрыть игру")]);
+  assert.deepEqual(menuItems(view({ stage: "intro", round_index: 0 })), [item("next_round", "Пропустить тур"), finish]);
+  assert.deepEqual(menuItems(view({ stage: "intro", round_index: 2 })), [finish]);
+  assert.deepEqual(menuItems(jView("board", [1, 2])), [next, finish]);
+  assert.deepEqual(menuItems(jView("board", ALL_J)), [finish]);
+  assert.deepEqual(menuItems(jView("board", [21], 2)), [finish]);
+  assert.deepEqual(menuItems(jView("board", [21, 22, 23, 24, 25, 26], 2)), []);
+  assert.deepEqual(menuItems(fView({ index: 0 })), [review, noReview, finish]);
+  assert.deepEqual(menuItems(fView({ index: 2, timer: "finished" })), [noReview, finish]);
+  assert.deepEqual(menuItems(fView({ index: 0 }, 2, ["jeopardy", "jeopardy", "free"])), [review, finish]);
+  assert.deepEqual(menuItems(fView({ phase: "review", review_index: 0 })), [next, finish]);
+  assert.deepEqual(menuItems(fView({ phase: "review", review_index: 2, answer_shown: true })), [finish]);
+  assert.deepEqual(menuItems(fView({ phase: "review", review_index: 2, answer_shown: true }, 2, ["jeopardy", "jeopardy", "free"])), []);
+  assert.deepEqual(menuItems(view({ stage: "finished", round_index: 2 })), []);
 });
