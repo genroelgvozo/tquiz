@@ -1,0 +1,245 @@
+<style>
+  .tq-wrap { color-scheme: light; }
+  .tq-frame {
+    zoom: 0.72; position: relative;
+    width: 1280px; height: 700px;
+    background: #f1f3f5; color: #212529;
+    font: 14px/1.4 system-ui, -apple-system, sans-serif;
+    border: 1px solid #ced4da; border-radius: 10px; overflow: hidden;
+    display: grid; grid-template-rows: 52px 1fr; box-shadow: 0 2px 10px rgba(0,0,0,.08);
+  }
+  .tq-top { background: #fff; border-bottom: 1px solid #dee2e6; display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+  .tq-top .logo { font-weight: 800; font-size: 16px; }
+  .tq-top .back { color: #868e96; }
+  .tq-top .stage { font-weight: 700; font-size: 16px; margin-left: 12px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tq-pill { border: 1px solid #ced4da; background: #fff; border-radius: 8px; padding: 7px 14px; font-weight: 500; white-space: nowrap; position: relative; }
+  .tq-pill.on { background: #fff3bf; border-color: #fab005; }
+  .tq-pill.warn { background: #ffe3e3; border-color: #ffa8a8; color: #c92a2a; }
+  .tq-body { display: grid; grid-template-columns: 1fr 340px; gap: 16px; padding: 16px; min-height: 0; }
+  .tq-center { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .tq-card { background: #fff; border: 1px solid #dee2e6; border-radius: 12px; padding: 20px 24px; }
+  .tq-label { color: #868e96; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; display: flex; gap: 12px; align-items: center; }
+  .tq-q { font-size: 24px; line-height: 1.35; font-weight: 500; }
+  .tq-ans { color: #2b8a3e; font-weight: 700; font-size: 18px; margin-top: 12px; }
+  .tq-onscreen { display: inline-block; margin-top: 14px; font-size: 14px; color: #495057; background: #f1f3f5; border-radius: 6px; padding: 3px 10px; }
+  .tq-banner { background: #fff3bf; border: 1px solid #fab005; border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; font-size: 17px; }
+  .tq-banner b { flex: 1; font-weight: 600; }
+  .tq-teams { display: grid; gap: 8px; }
+  .tq-teams .head { display: flex; justify-content: space-between; color: #868e96; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .tq-teams .head a { color: #1c7ed6; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 14px; }
+  .tq-team { background: #fff; border: 1px solid #dee2e6; border-radius: 10px; padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
+  .tq-team .dot { width: 8px; height: 8px; border-radius: 50%; background: #40c057; flex: none; }
+  .tq-team .name { flex: 1; font-weight: 600; font-size: 15px; }
+  .tq-team .score { font-weight: 700; font-size: 16px; }
+  .tq-team .tag { font-size: 12px; background: #fff3bf; border-radius: 6px; padding: 1px 6px; }
+  .tq-team.hot { border-color: #fab005; background: #fff9db; }
+  .tq-hint { color: #868e96; font-size: 13px; }
+  .tq-btn { border-radius: 12px; border: 1px solid #ced4da; background: #fff; font-weight: 600; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; padding: 0 18px; white-space: nowrap; }
+  .tq-btn.main { height: 72px; font-size: 20px; background: #212529; color: #fff; border-color: #212529; }
+  .tq-btn.ok { background: #2f9e44; border-color: #2f9e44; color: #fff; }
+  .tq-btn.no { background: #e03131; border-color: #e03131; color: #fff; }
+  .tq-btn.slot { height: 72px; border: 2px dashed #ced4da; background: transparent; color: #868e96; font-weight: 500; font-size: 16px; }
+  .tq-btn.ghost { border: none; background: transparent; color: #868e96; font-weight: 500; font-size: 14px; height: 32px; justify-content: flex-start; padding: 0; }
+  .tq-kbd { font: 12px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; opacity: .6; }
+  .tq-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .tq-sep { height: 6px; }
+  .tq-undo { color: #495057; font-size: 14px; }
+  .tq-board { display: grid; grid-template-columns: 170px repeat(5, 1fr); gap: 6px; margin-top: 6px; }
+  .tq-board .cat { font-weight: 600; font-size: 15px; display: flex; align-items: center; padding-right: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tq-board .cell { height: 62px; border-radius: 10px; background: #e9ecef; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; }
+  .tq-board .cell.played { background: transparent; color: #ced4da; font-weight: 500; border: 1px dashed #dee2e6; }
+  .tq-board .cell.hover { background: #212529; color: #fff; }
+  .tq-board .cell.todo { box-shadow: inset 0 0 0 2px #fd7e14; }
+  .tq-answers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+  .tq-a { border: 1px solid #dee2e6; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .tq-a .who { font-size: 13px; color: #868e96; font-weight: 600; display: flex; gap: 6px; }
+  .tq-a .txt { font-size: 17px; font-weight: 600; min-height: 24px; }
+  .tq-a .marks { display: flex; gap: 6px; }
+  .tq-a .marks span { flex: 1; height: 40px; border-radius: 8px; border: 1px solid #ced4da; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
+  .tq-a .marks .on-ok { background: #2f9e44; color: #fff; border-color: #2f9e44; }
+  .tq-a .marks .on-no { background: #e03131; color: #fff; border-color: #e03131; }
+  .tq-a.todo { border-color: #fab005; background: #fff9db; }
+  .tq-a .stake { font-size: 11px; background: #ffe066; border-radius: 5px; padding: 0 5px; color: #5c3c00; }
+  .tq-nav { display: flex; align-items: center; gap: 10px; }
+  .tq-nav .arr { width: 40px; height: 36px; border: 1px solid #ced4da; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #495057; }
+  .tq-link { color: #1c7ed6; font-weight: 500; margin-top: 12px; display: inline-block; }
+  .tq-menu { position: absolute; top: 46px; right: 70px; width: 300px; background: #fff; border: 1px solid #dee2e6; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 6px; z-index: 5; }
+  .tq-menu div { padding: 10px 12px; border-radius: 6px; font-size: 15px; display: flex; justify-content: space-between; }
+  .tq-menu hr { border: none; border-top: 1px solid #e9ecef; margin: 4px 0; }
+  .tq-sw { width: 34px; height: 20px; border-radius: 10px; background: #ced4da; position: relative; }
+  .tq-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+  .tq-sw.on { background: #212529; } .tq-sw.on::after { left: 16px; }
+  .tq-shade { position: absolute; inset: 52px 0 0 0; background: rgba(0,0,0,.25); }
+  .tq-drawer { position: absolute; top: 52px; right: 0; bottom: 0; width: 480px; background: #fff; border-left: 1px solid #dee2e6; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: -8px 0 24px rgba(0,0,0,.12); }
+  .tq-drawer h4 { font-size: 18px; display: flex; justify-content: space-between; }
+  .tq-edit { border: 1px solid #dee2e6; border-radius: 10px; padding: 12px; display: grid; gap: 8px; }
+  .tq-edit .r1 { display: flex; gap: 8px; align-items: center; font-size: 16px; }
+  .tq-edit .r1 b { flex: 1; }
+  .tq-edit .r2 { display: flex; gap: 8px; align-items: center; }
+  .tq-in { width: 90px; height: 40px; border: 1px solid #ced4da; border-radius: 8px; display: flex; align-items: center; padding: 0 10px; color: #adb5bd; }
+  .tq-sbtn { height: 40px; border: 1px solid #ced4da; border-radius: 8px; padding: 0 14px; display: flex; align-items: center; font-weight: 500; }
+  .tq-caption { margin: 18px 0 6px; font-weight: 600; }
+  .tq-cols { display: flex; flex-wrap: wrap; gap: 14px; }
+  .tq-col { zoom: .72; width: 340px; background: #f1f3f5; border: 1px solid #ced4da; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; font: 14px/1.4 system-ui, -apple-system, sans-serif; color: #212529; }
+  .tq-col .cap { font-weight: 700; font-size: 15px; }
+  .tq-col .sub { color: #868e96; font-size: 13px; margin-top: -8px; min-height: 36px; }
+  .tq-notes { font-size: .9rem; color: var(--text-secondary); margin: 6px 0 0 1.1rem; }
+  .tq-notes li { margin-bottom: 4px; }
+  .tq-arrow { align-self: center; color: var(--text-secondary); font-size: 1.4rem; }
+</style>
+
+<div class="tq-wrap">
+<h2>Вариант Б по всем этапам</h2>
+<p class="subtitle">Три крупных экрана, где больше всего изменений, а ниже правая колонка на каждом шаге игры: как ходит главная кнопка.</p>
+
+<div class="tq-caption">1. Своя игра — выбор вопроса. Пришёл запрос на вход с нового устройства, открыто меню «Экран ▾».</div>
+<div class="tq-frame">
+  <div class="tq-top">
+    <span class="logo">TQuiz</span><span class="back">‹ Квизы</span>
+    <span class="stage">Тур 1 из 3 · Своя игра · Разминка</span>
+    <span class="tq-pill warn">Нет звука на экране — кликните по нему</span>
+    <span class="tq-pill on">Экран ▾ · рейтинг</span><span class="tq-pill">⋯</span>
+  </div>
+  <div class="tq-body">
+    <div class="tq-center">
+      <div class="tq-banner"><b>«Совы» хотят войти с нового устройства</b><span class="tq-btn ok" style="height:44px">Пустить</span><span class="tq-btn" style="height:44px">Отклонить</span></div>
+      <div class="tq-card" style="flex:1">
+        <div class="tq-label">Сетка · клик открывает вопрос</div>
+        <div class="tq-board">
+          <div class="cat">Кино</div><div class="cell played">100</div><div class="cell played">200</div><div class="cell played">300</div><div class="cell">400</div><div class="cell">500</div>
+          <div class="cat">Наука</div><div class="cell played">100</div><div class="cell">200</div><div class="cell hover">300</div><div class="cell">400</div><div class="cell">500 🎁</div>
+          <div class="cat">География</div><div class="cell">100</div><div class="cell played">200</div><div class="cell">300</div><div class="cell">400</div><div class="cell">500</div>
+          <div class="cat">Музыка</div><div class="cell">100</div><div class="cell">200</div><div class="cell">300</div><div class="cell played">400</div><div class="cell">500</div>
+          <div class="cat">Спорт</div><div class="cell">100</div><div class="cell">200</div><div class="cell">300</div><div class="cell">400</div><div class="cell">500</div>
+          <div class="cat">Еда</div><div class="cell">100</div><div class="cell">200</div><div class="cell">300</div><div class="cell">400</div><div class="cell">500</div>
+        </div>
+      </div>
+    </div>
+    <div class="tq-side">
+      <span class="tq-btn slot">Выберите вопрос в сетке</span>
+      <div class="tq-sep"></div>
+      <div class="tq-teams">
+        <div class="head"><span>Команды · в туре</span><a>править</a></div>
+        <div class="tq-team hot"><span class="dot"></span><span class="name">Бобры</span><span class="tag">выбирает</span><span class="score">400</span></div>
+        <div class="tq-team"><span class="dot"></span><span class="name">Котики</span><span class="score">300</span></div>
+        <div class="tq-team"><span class="dot" style="background:#ced4da"></span><span class="name">Совы</span><span class="score">0</span></div>
+        <div class="tq-team"><span class="dot"></span><span class="name">Ёжики</span><span class="score">−100</span></div>
+        <span class="tq-hint">Клик по команде — она выбирает</span>
+      </div>
+      <span style="flex:1"></span>
+      <span class="tq-undo">↶ Отменить: ✓ Бобры +200 <span class="tq-kbd">⌘Z</span></span>
+    </div>
+  </div>
+  <div class="tq-menu">
+    <div>Открыть окно экрана</div>
+    <div>QR экрана (для ТВ)</div>
+    <hr>
+    <div>QR входа <span class="tq-sw"></span></div>
+    <div>Рейтинг поверх всего <span class="tq-sw on"></span></div>
+    <div>Музыка <span class="tq-sw on"></span></div>
+  </div>
+</div>
+
+<div class="tq-caption">2. Свободный ввод — разбор. Ответы на этот вопрос видны и здесь, их можно проверять по ходу разбора.</div>
+<div class="tq-frame">
+  <div class="tq-top">
+    <span class="logo">TQuiz</span><span class="back">‹ Квизы</span>
+    <span class="stage">Тур 2 из 3 · Свободный ввод · Разбор · Наука</span>
+    <span class="tq-pill">Экран ▾</span><span class="tq-pill">⋯</span>
+  </div>
+  <div class="tq-body">
+    <div class="tq-center">
+      <div class="tq-card" style="flex:1">
+        <div class="tq-label tq-nav"><span class="arr">‹</span>Разбор · вопрос 4 из 10 · номинал 1<span class="arr">›</span></div>
+        <div class="tq-q">Какой химический элемент назван в честь России?</div>
+        <div class="tq-ans">Ответ: рутений</div>
+        <span class="tq-onscreen">На экране: вопрос без ответа</span>
+        <div class="tq-answers">
+          <div class="tq-a"><div class="who">Котики</div><div class="txt">рутений</div><div class="marks"><span class="on-ok">✓</span><span>✗</span></div></div>
+          <div class="tq-a"><div class="who">Бобры</div><div class="txt">Рутений</div><div class="marks"><span class="on-ok">✓</span><span>✗</span></div></div>
+          <div class="tq-a todo"><div class="who">Совы <span class="stake">ставка</span></div><div class="txt">рутенний</div><div class="marks"><span>✓</span><span>✗</span></div></div>
+          <div class="tq-a"><div class="who">Ёжики</div><div class="txt" style="color:#adb5bd">—</div><div class="marks"><span>✓</span><span class="on-no">✗</span></div></div>
+        </div>
+        <span class="tq-link">Вся таблица проверки · не проверено: 3</span>
+      </div>
+    </div>
+    <div class="tq-side">
+      <span class="tq-btn main">Показать ответ</span>
+      <div class="tq-sep"></div>
+      <div class="tq-teams">
+        <div class="head"><span>Команды · итог</span><a>править</a></div>
+        <div class="tq-team"><span class="dot"></span><span class="name">Котики</span><span class="score">12</span></div>
+        <div class="tq-team"><span class="dot"></span><span class="name">Бобры</span><span class="score">9</span></div>
+        <div class="tq-team"><span class="dot"></span><span class="name">Совы</span><span class="score">9</span></div>
+        <div class="tq-team"><span class="dot"></span><span class="name">Ёжики</span><span class="score">4</span></div>
+      </div>
+      <span style="flex:1"></span>
+      <span class="tq-undo" style="color:#adb5bd">↶ Отменить <span class="tq-kbd">⌘Z</span></span>
+    </div>
+  </div>
+</div>
+
+<div class="tq-caption">3. «Править» у списка команд открывает панель поверх колонки. Это редкое, поэтому кнопки тут обычного размера.</div>
+<div class="tq-frame">
+  <div class="tq-top">
+    <span class="logo">TQuiz</span><span class="back">‹ Квизы</span>
+    <span class="stage">Тур 1 из 3 · Своя игра · Разминка</span>
+    <span class="tq-pill">Экран ▾</span><span class="tq-pill">⋯</span>
+  </div>
+  <div class="tq-body">
+    <div class="tq-center"><div class="tq-card" style="flex:1"><div class="tq-label">Кино · 300</div><div class="tq-q">Этот фильм 1997 года первым собрал больше миллиарда долларов в мировом прокате.</div><div class="tq-ans">Ответ: Титаник</div></div></div>
+    <div></div>
+  </div>
+  <div class="tq-shade"></div>
+  <div class="tq-drawer">
+    <h4>Команды <span style="color:#868e96;font-weight:400">✕</span></h4>
+    <div class="tq-hint">Правка идёт в счёт текущего тура</div>
+    <div class="tq-edit"><div class="r1"><span class="tq-team" style="border:none;padding:0"><span class="dot"></span></span><b>Котики</b><span>в туре 300 · итог 300</span></div><div class="r2"><span class="tq-in">±</span><span class="tq-sbtn">Применить</span><span style="flex:1"></span><span class="tq-sbtn">✎ Переименовать</span><span class="tq-sbtn" style="color:#e03131">Удалить</span></div></div>
+    <div class="tq-edit"><div class="r1"><span class="tq-team" style="border:none;padding:0"><span class="dot"></span></span><b>Бобры</b><span>в туре 400 · итог 400</span></div><div class="r2"><span class="tq-in">±</span><span class="tq-sbtn">Применить</span><span style="flex:1"></span><span class="tq-sbtn">✎ Переименовать</span><span class="tq-sbtn" style="color:#e03131">Удалить</span></div></div>
+    <div class="tq-edit"><div class="r1"><span class="tq-team" style="border:none;padding:0"><span class="dot" style="background:#ced4da"></span></span><b>Совы</b><span>в туре 0 · итог 0</span></div><div class="r2"><span class="tq-in">±</span><span class="tq-sbtn">Применить</span><span style="flex:1"></span><span class="tq-sbtn">✎ Переименовать</span><span class="tq-sbtn" style="color:#e03131">Удалить</span></div></div>
+    <div class="tq-edit"><div class="r1"><span class="tq-team" style="border:none;padding:0"><span class="dot"></span></span><b>Ёжики</b><span>в туре −100 · итог −100</span></div><div class="r2"><span class="tq-in">±</span><span class="tq-sbtn">Применить</span><span style="flex:1"></span><span class="tq-sbtn">✎ Переименовать</span><span class="tq-sbtn" style="color:#e03131">Удалить</span></div></div>
+  </div>
+</div>
+
+<h3 style="margin-top:2.2rem">Правая колонка по ходу игры</h3>
+<p class="subtitle">Верхняя кнопка — главная: место одно, подпись меняется. Клавиша показана, только если действие безопасное или его можно отменить. «Старт», «Начать тур», «След. тур», «Начать разбор», «Показать ответ» и «Закрыть игру» нажимаются только мышью, как и сейчас.</p>
+
+<div class="tq-caption">Лобби, заставка, конец</div>
+<div class="tq-cols">
+  <div class="tq-col"><div class="cap">Лобби</div><div class="sub">в центре: адрес входа, переключатели «QR входа» и «Музыка» крупно</div><span class="tq-btn main">Старт</span></div>
+  <div class="tq-col"><div class="cap">Заставка тура</div><div class="sub">в центре: название тура и что на экране; «Показать заставку» вместо таблицы</div><span class="tq-btn main">Начать тур</span></div>
+  <div class="tq-col"><div class="cap">Игра окончена</div><div class="sub">в центре: победитель и таблица по турам</div><span class="tq-btn main">Закрыть игру</span></div>
+</div>
+
+<div class="tq-caption">Своя игра</div>
+<div class="tq-cols">
+  <div class="tq-col"><div class="cap">Сетка</div><div class="sub">клик по ячейке в центре</div><span class="tq-btn slot">Выберите вопрос в сетке</span></div>
+  <div class="tq-col"><div class="cap">Секрет</div><div class="sub">выбирал: Бобры</div><div class="tq-hint">Кому отдать секрет?</div><span class="tq-btn">Котики</span><span class="tq-btn">Совы</span><span class="tq-btn">Ёжики</span></div>
+  <div class="tq-col"><div class="cap">Вопрос раскрывается / полоска</div><div class="sub">кнопки у команд ещё закрыты</div><span class="tq-btn main">Открыть кнопки <span class="tq-kbd">Space</span></span><span class="tq-btn">Показать ответ</span></div>
+  <div class="tq-col"><div class="cap">Кнопки открыты</div><div class="sub">ждём нажатия; уже отвечали: Котики</div><span class="tq-btn slot">Ждём нажатия…</span><span class="tq-btn">Показать ответ</span></div>
+  <div class="tq-col"><div class="cap">Команда отвечает</div><div class="sub">Отвечает: Котики · Бобры +0,21 с</div><span class="tq-btn main ok">✓ Верно +300 <span class="tq-kbd">+</span></span><span class="tq-btn main no">✗ Неверно −300 <span class="tq-kbd">−</span></span><span class="tq-btn">Показать ответ</span></div>
+  <div class="tq-col"><div class="cap">Ответ на экране</div><div class="sub">после ✓ или «Показать ответ»</div><span class="tq-btn main">К сетке → <span class="tq-kbd">Space</span></span></div>
+  <div class="tq-col"><div class="cap">Все ячейки сыграны</div><div class="sub">с подтверждением, как сейчас</div><span class="tq-btn main">След. тур →</span></div>
+</div>
+<p class="tq-notes" style="list-style:none;margin-left:0">«Пропустить вопрос» — мелкой серой ссылкой внизу колонки, пока идёт вопрос, с подтверждением.</p>
+
+<div class="tq-caption">Свободный ввод</div>
+<div class="tq-cols">
+  <div class="tq-col"><div class="cap">Вопрос открыт</div><div class="sub">ведущий читает вслух</div><span class="tq-btn main">▶ Запустить таймер <span class="tq-kbd">Space</span></span></div>
+  <div class="tq-col"><div class="cap">Таймер идёт</div><div class="sub">ответы приходят в карточки</div><span class="tq-btn main">⏸ Пауза <span class="tq-kbd">Space</span></span><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><span class="tq-btn">+10 с</span><span class="tq-btn">Завершить</span></div></div>
+  <div class="tq-col"><div class="cap">Время вышло</div><div class="sub">не последний вопрос</div><span class="tq-btn main">Следующий вопрос → <span class="tq-kbd">Space</span></span></div>
+  <div class="tq-col"><div class="cap">Время вышло</div><div class="sub">последний вопрос</div><span class="tq-btn main">Начать разбор</span></div>
+  <div class="tq-col"><div class="cap">Разбор, ответа нет на экране</div><div class="sub">&nbsp;</div><span class="tq-btn main">Показать ответ</span></div>
+  <div class="tq-col"><div class="cap">Разбор, ответ показан</div><div class="sub">не последний вопрос</div><span class="tq-btn main">Следующий вопрос → <span class="tq-kbd">Space</span></span></div>
+  <div class="tq-col"><div class="cap">Разбор, ответ показан</div><div class="sub">последний вопрос</div><span class="tq-btn main">След. тур →</span></div>
+</div>
+
+<h3 style="margin-top:2.2rem">Ещё</h3>
+<ul class="tq-notes">
+  <li>Когда главная кнопка сменила действие, она примерно полсекунды не принимает нажатия. Иначе двойной клик по «Следующий вопрос» сразу запустит таймер, а в разборе после «Показать ответ» перелистнёт на следующий вопрос.</li>
+  <li>Под курсор, который стоит на главной кнопке, никогда не подставляется «Показать ответ» в своей игре: после «Открыть кнопки» место занимает надпись «Ждём нажатия…», а не кнопка.</li>
+  <li>«⋯» в верхней строке: «Пропустить тур», «След. тур без разбора», «Начать разбор» раньше времени, «Завершить игру», «Закрыть игру» — с прежними подтверждениями.</li>
+  <li>«Экран ▾» показывает на себе, что поверх всего: «Экран ▾ · рейтинг» или «· QR входа». Так видно, что зал сейчас не видит вопрос.</li>
+  <li>Если у вопроса есть картинка, в центре её небольшая копия, если аудио — кнопки ▶ / ⏸ / «с начала».</li>
+</ul>
+</div>
