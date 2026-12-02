@@ -40,7 +40,7 @@ const theme = createTheme({
 export default function AdminApp() {
   return (
     <MantineProvider theme={theme} forceColorScheme="light">
-      <Notifications position="bottom-right" autoClose={4000} />
+      <Notifications position="top-center" autoClose={4000} />
       <ModalsProvider modalProps={{ centered: true }}>
         <AdminRoutes />
       </ModalsProvider>

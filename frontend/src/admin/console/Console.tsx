@@ -7,7 +7,9 @@ import { notifyError } from "../notify";
 import ActionColumn from "./ActionColumn";
 import CenterPanel from "./CenterPanel";
 import "./console.css";
-import TeamsPanel from "./TeamsPanel";
+import RejoinBanners from "./RejoinBanners";
+import TeamList from "./TeamList";
+import TeamsDrawer from "./TeamsDrawer";
 import TopBar from "./TopBar";
 import { blurActive } from "./useConsoleHotkeys";
 
@@ -15,6 +17,7 @@ import { blurActive } from "./useConsoleHotkeys";
  * the answer (scrolls by itself); right = the action column with the main button. */
 export default function Console() {
   const [view, setView] = useState<AdminView | null | undefined>(undefined);
+  const [teamsOpen, setTeamsOpen] = useState(false);
 
   const onMessage = useCallback((m: ServerMessage<AdminView>) => {
     if (m.type === "state") setView(m.view);
@@ -64,11 +67,13 @@ export default function Console() {
         <Paper withBorder flex={1} miw={0}>
           <ScrollArea h="100%">
             <Box p="lg">
+              <RejoinBanners view={view} send={send} />
               <CenterPanel view={view} send={send} />
             </Box>
           </ScrollArea>
         </Paper>
-        <ActionColumn view={view} send={send} teams={<TeamsPanel view={view} send={send} />} />
+        <ActionColumn view={view} send={send} teams={<TeamList view={view} send={send} onEdit={() => setTeamsOpen(true)} />} />
+      <TeamsDrawer view={view} send={send} opened={teamsOpen} onClose={() => setTeamsOpen(false)} />
       </Flex>
     </Stack>
   );
