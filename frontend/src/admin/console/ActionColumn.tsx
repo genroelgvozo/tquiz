@@ -1,10 +1,10 @@
-import { Button, Center, Group, Kbd, ScrollArea, Stack, Text, type ButtonProps } from "@mantine/core";
+import { Button, Center, Group, Kbd, ScrollArea, SimpleGrid, Stack, Text, type ButtonProps } from "@mantine/core";
 import type { ReactNode } from "react";
 import { confirmDialog } from "../dialogs";
 import { runColumn } from "./actions";
 import { columnPlan, planKey, type ColumnButton, type HotkeyName, type MainSlot } from "./step";
 import type { PanelProps } from "./types";
-import { useActionGuard } from "./useActionGuard";
+import { useActionGuard, type Guard } from "./useActionGuard";
 import { useConsoleHotkeys } from "./useConsoleHotkeys";
 
 // The main slot is always this tall, whatever is in it (except the list of secret recipients),
@@ -29,11 +29,21 @@ function slotButtons(main: MainSlot): ColumnButton[] {
 }
 
 /** The right column: the main button in a fixed place, the secondary buttons, the teams, undo and «Пропустить вопрос».
- * What is in it comes from `columnPlan`; every press goes through one double-press guard. */
-export default function ActionColumn({ view, send, teams }: PanelProps & { teams: ReactNode }) {
+ * What is in it comes from `columnPlan`; every press, a click on a team row included, goes through one
+ * double-press guard. `teams` gets that guard: after «Показать ответ» the list moves up under the cursor.
+ * `offline`: no connection, the column is dimmed so the console does not look live. */
+export default function ActionColumn({
+  view,
+  send,
+  offline,
+  teams,
+}: PanelProps & { offline: boolean; teams: (guard: Guard) => ReactNode }) {
   const plan = columnPlan(view);
   const guard = useActionGuard(planKey(plan));
   const press = (b: ColumnButton) => () => guard(() => void runColumn(view, b.run, send));
+  // undo has its own guard: not re-armed by a plan change (a wrong press can be undone at once),
+  // only by an accepted undo, so a double click does not undo two actions
+  const undoGuard = useActionGuard("undo");
 
   // keys belong to the buttons of the main slot only: Space/Esc to the main button, +/− to ✓/✗
   const byKey = (name: HotkeyName) => {
@@ -43,7 +53,7 @@ export default function ActionColumn({ view, send, teams }: PanelProps & { teams
   const plus = byKey("plus");
   const minus = byKey("minus");
   const undoLabel = view.undo_label;
-  const undo = () => send({ type: "undo" });
+  const undo = () => undoGuard(() => send({ type: "undo" }));
   useConsoleHotkeys([
     ["space", byKey("space")],
     ["escape", byKey("escape")],
@@ -52,7 +62,6 @@ export default function ActionColumn({ view, send, teams }: PanelProps & { teams
     ["numpadadd", plus],
     ["minus", minus],
     ["numpadsubtract", minus],
-    // undo is not guarded: it is the way back from a wrong press
     ["mod+z", undoLabel === null ? null : undo],
   ]);
 
@@ -69,7 +78,7 @@ export default function ActionColumn({ view, send, teams }: PanelProps & { teams
   const undoText = undoLabel ? `↶ Отменить: ${undoLabel}` : "↶ Отменить";
 
   return (
-    <Stack w={340} flex="none" gap="sm">
+    <Stack w={340} flex="none" gap="sm" opacity={offline ? 0.4 : undefined}>
       <MainSlotView main={plan.main} press={press} />
 
       {plan.secondary.length > 0 && (
@@ -81,7 +90,7 @@ export default function ActionColumn({ view, send, teams }: PanelProps & { teams
       )}
 
       <ScrollArea flex={1} mih={0} mt="xs">
-        {teams}
+        {teams(guard)}
       </ScrollArea>
 
       <Stack gap={4}>
@@ -129,22 +138,28 @@ function MainSlotView({ main, press }: { main: MainSlot; press: (b: ColumnButton
           </Text>
         </Center>
       );
-    case "recipients":
+    case "recipients": {
+      // more than 4 go in two columns: 9 recipients still fit a 1280×700 window without page scroll
+      const two = main.buttons.length > 4;
       return (
         <Stack gap="sm">
           <Text fw={600} fz="lg">
             Кому отдать секрет?
           </Text>
-          {main.buttons.map((b) => (
-            <ColumnBtn key={b.key} button={b} h={SECONDARY_H} fz="lg" onClick={press(b)} />
-          ))}
+          <SimpleGrid cols={two ? 2 : 1} spacing="sm" verticalSpacing="sm">
+            {main.buttons.map((b) => (
+              <ColumnBtn key={b.key} button={b} h={SECONDARY_H} fz="lg" px={two ? "sm" : undefined} wrap onClick={press(b)} />
+            ))}
+          </SimpleGrid>
         </Stack>
       );
+    }
   }
 }
 
 /** A column button: colour from its tone, the key hint from its first key. `wrap` lets a narrow
- * ✓/✗ label break into two lines («✓ Верно» / «+200»). */
+ * label break into two lines («✓ Верно» / «+200», a long team name among the secret recipients);
+ * a longer one ends with «…», the whole label is in the tooltip. */
 function ColumnBtn(props: {
   button: ColumnButton;
   h: number;
@@ -163,10 +178,17 @@ function ColumnBtn(props: {
       fz={props.fz}
       px={props.px}
       onClick={props.onClick}
+      title={props.wrap ? b.label : undefined}
       rightSection={key ? <Kbd size="sm">{KEY_HINT[key]}</Kbd> : undefined}
       styles={props.wrap ? { label: { whiteSpace: "normal", lineHeight: 1.2, textAlign: "center" } } : undefined}
     >
-      {b.label}
+      {props.wrap ? (
+        <Text inherit lineClamp={2}>
+          {b.label}
+        </Text>
+      ) : (
+        b.label
+      )}
     </Button>
   );
 }

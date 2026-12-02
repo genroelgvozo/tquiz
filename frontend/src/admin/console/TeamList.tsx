@@ -1,10 +1,13 @@
 import { Anchor, Badge, Box, Group, Paper, Stack, Text, UnstyledButton } from "@mantine/core";
 import { SectionLabel } from "../ui";
-import { canPickChooser, teamScore, teamTags } from "./teams.ts";
+import { canPickChooser, teamScore, teamTags } from "./teams";
 import type { PanelProps } from "./types";
+import type { Guard } from "./useActionGuard";
 
-/** Compact team list for the action column, in join order (never sorted by score). */
-export default function TeamList({ view, send, onEdit }: PanelProps & { onEdit: () => void }) {
+/** Compact team list for the action column, in join order (never sorted by score).
+ * A click on a row goes through the column's `guard`: a double click on «Показать ответ» must not
+ * land on the team row that moves up under the cursor and change the chooser. */
+export default function TeamList({ view, send, onEdit, guard }: PanelProps & { onEdit: () => void; guard: Guard }) {
   const { teams } = view.state;
   const online = new Set(view.online_team_ids);
   const pick = canPickChooser(view);
@@ -54,7 +57,7 @@ export default function TeamList({ view, send, onEdit }: PanelProps & { onEdit: 
         return (
           <Paper key={t.id} withBorder>
             {pick ? (
-              <UnstyledButton w="100%" onClick={() => send({ type: "set_chooser", team_id: t.id })}>
+              <UnstyledButton w="100%" onClick={() => guard(() => send({ type: "set_chooser", team_id: t.id }))}>
                 {row}
               </UnstyledButton>
             ) : (

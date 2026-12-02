@@ -2,10 +2,12 @@ import { Button, Menu, Modal, Stack, Switch, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 import { Qr } from "../../components/Qr";
 import { api } from "../../lib/api";
+import { notifyApiError } from "../notify";
 import type { PanelProps } from "./types";
 
 /** «Экран ▾»: open the hall screen, its QR, and the toggles (join QR, leaderboard on top, music).
- * While the leaderboard or the join QR covers the screen, the button says so and turns yellow. */
+ * While the leaderboard or the join QR covers the screen, the button says so and turns yellow.
+ * In the lobby the join QR is the lobby screen itself, not something on top: no mark then. */
 export default function ScreenMenu({ view, send }: PanelProps) {
   const st = view.state;
   const [screenUrl, setScreenUrl] = useState<string | null>(null);
@@ -14,11 +16,12 @@ export default function ScreenMenu({ view, send }: PanelProps) {
   useEffect(() => {
     api<{ url: string }>("GET", "/api/game/screen-link")
       .then((r) => setScreenUrl(r.url))
-      .catch(() => {});
+      .catch((e) => notifyApiError(e, "Не удалось получить ссылку на экран"));
   }, []);
 
   const leaderboard = st.overlay === "leaderboard";
-  const suffix = leaderboard ? " · рейтинг" : st.qr_visible ? " · QR входа" : "";
+  const qrOnTop = st.qr_visible && st.stage !== "lobby";
+  const suffix = leaderboard ? " · рейтинг" : qrOnTop ? " · QR входа" : "";
 
   return (
     <>

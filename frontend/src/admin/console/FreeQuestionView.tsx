@@ -2,13 +2,13 @@ import { ActionIcon, Anchor, Box, Group, List, Stack, Text } from "@mantine/core
 import { useState } from "react";
 import { PhaseTimerBar } from "../../components/PhaseTimerBar";
 import { useServerClock } from "../../lib/clock";
-import { confirmDialog } from "../dialogs";
+import { runColumn } from "./actions";
 import AnswerCards from "./AnswerCards";
 import { uncheckedCount } from "./check";
 import CheckDrawer from "./CheckDrawer";
 import { AudioControls, MediaPreview, QuestionBox } from "./common";
-import { freeNavConfirm } from "./freeNav";
 import type { PanelProps } from "./types";
+import { useActionGuard } from "./useActionGuard";
 import { useConsoleHotkeys } from "./useConsoleHotkeys";
 
 /** The open free-input question: arrows, text, answer, timer bar, team answers. Timer buttons live in the column. */
@@ -20,15 +20,13 @@ export default function FreeQuestionView({ view, send }: PanelProps) {
   const index = free?.index ?? 0;
   const total = round?.questions.length ?? 0;
 
-  // ← / → ask first when the move closes a running timer or reopens a question
-  const go = async (target: number) => {
-    const spec = freeNavConfirm(view, target);
-    if (spec && !(await confirmDialog(spec))) return;
-    send({ type: "open_question", index: target });
-  };
+  // ← / → do what «Следующий вопрос →» does (asking first when the move closes a running timer or
+  // reopens a question); the guard keyed on the question lets a quick double → open only one question
+  const guard = useActionGuard(String(index));
+  const go = (target: number) => guard(() => void runColumn(view, { type: "free_goto", index: target }, send));
   useConsoleHotkeys([
-    ["arrowleft", free && index > 0 ? () => void go(index - 1) : null],
-    ["arrowright", free && index < total - 1 ? () => void go(index + 1) : null],
+    ["arrowleft", free && index > 0 ? () => go(index - 1) : null],
+    ["arrowright", free && index < total - 1 ? () => go(index + 1) : null],
   ]);
 
   if (!round || !free) return null;
@@ -37,13 +35,13 @@ export default function FreeQuestionView({ view, send }: PanelProps) {
   return (
     <Stack gap="md">
       <Group gap="sm">
-        <ActionIcon size={40} variant="default" disabled={index === 0} title="Клавиша ←" onClick={() => void go(index - 1)}>
+        <ActionIcon size={40} variant="default" disabled={index === 0} title="Клавиша ←" onClick={() => go(index - 1)}>
           ‹
         </ActionIcon>
         <Text fw={700} fz="lg">
           Вопрос {index + 1} из {total} · номинал {q.nominal}
         </Text>
-        <ActionIcon size={40} variant="default" disabled={index >= total - 1} title="Клавиша →" onClick={() => void go(index + 1)}>
+        <ActionIcon size={40} variant="default" disabled={index >= total - 1} title="Клавиша →" onClick={() => go(index + 1)}>
           ›
         </ActionIcon>
       </Group>

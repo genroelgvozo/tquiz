@@ -5,7 +5,7 @@ export default function RejoinBanners({ view, send }: PanelProps) {
   const requests = view.state.rejoin_requests;
   if (requests.length === 0) return null;
   return (
-    <Stack gap="xs" mb="md">
+    <Stack gap="xs">
       {requests.map((r) => (
         <Alert key={r.id} color="yellow" variant="light">
           <Group justify="space-between" gap="md">

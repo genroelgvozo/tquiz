@@ -1,10 +1,11 @@
 import { ActionIcon, Anchor, Badge, Group, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import AnswerCards from "./AnswerCards";
-import { uncheckedCount } from "./check";
+import { answerLabel, uncheckedCount } from "./check";
 import CheckDrawer from "./CheckDrawer";
 import { AudioControls, MediaPreview, QuestionBox } from "./common";
 import type { PanelProps } from "./types";
+import { useActionGuard } from "./useActionGuard";
 import { useConsoleHotkeys } from "./useConsoleHotkeys";
 
 /** Review of a free-input round: arrows drive the hall screen; «Показать ответ» is in the column. */
@@ -14,7 +15,9 @@ export default function ReviewView({ view, send }: PanelProps) {
   const free = view.state.free;
   const index = free?.review_index ?? 0;
   const total = round?.questions.length ?? 0;
-  const goto = (target: number) => () => send({ type: "review_goto", index: target });
+  // keyed on the question: a quick double → moves one question, not two
+  const guard = useActionGuard(String(index));
+  const goto = (target: number) => () => guard(() => send({ type: "review_goto", index: target }));
   useConsoleHotkeys([
     ["arrowleft", free && index > 0 ? goto(index - 1) : null],
     ["arrowright", free && index < total - 1 ? goto(index + 1) : null],
@@ -22,10 +25,8 @@ export default function ReviewView({ view, send }: PanelProps) {
 
   if (!round || !free) return null;
   const q = round.questions[index];
-  const reference =
-    q.options.length > 0 && q.correct_option !== null
-      ? `${String.fromCharCode(65 + q.correct_option)}. ${q.options[q.correct_option]}`
-      : q.answer || "—";
+  // the right answer as the host reads a team's: «B. вариант» for a choice, else the text
+  const reference = answerLabel(q, { text: q.answer || "—", option: q.options.length > 0 ? q.correct_option : null });
 
   return (
     <Stack gap="md">

@@ -19,7 +19,12 @@ export default function TopBar({ view, send, status }: PanelProps & { status: So
         <Text fw={700} fz="md" ml="sm" truncate flex={1} miw={0} title={title}>
           {title}
         </Text>
-        {status !== "open" && <Badge color="yellow">нет связи…</Badge>}
+        {status !== "open" && (
+          // filled (the admin theme makes badges light by default): the console must not look live
+          <Badge color="red" size="lg" variant="filled">
+            Нет связи с сервером
+          </Badge>
+        )}
         {view.screen_sound === "off" && (
           <Badge color="red" size="lg">
             Нет звука на экране — кликните по нему

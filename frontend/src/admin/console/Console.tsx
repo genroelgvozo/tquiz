@@ -57,6 +57,7 @@ export default function Console() {
       </Box>
     );
 
+  const rejoin = view.state.rejoin_requests.length > 0;
   return (
     // A mouse click leaves no focus on a console button: otherwise a later Space/Enter presses it
     // again (a second undo, the main button, «Открыть окно экрана» reloading the screen window).
@@ -65,16 +66,28 @@ export default function Console() {
       <TopBar view={view} send={send} status={status} />
       <Flex flex={1} mih={0} gap="md" p="md">
         <Paper withBorder flex={1} miw={0}>
-          <ScrollArea h="100%">
-            <Box p="lg">
-              <RejoinBanners view={view} send={send} />
-              <CenterPanel view={view} send={send} />
-            </Box>
-          </ScrollArea>
+          {/* the rejoin banners stay above the scrolling centre: visible however far it is scrolled */}
+          <Stack h="100%" gap={0}>
+            {rejoin && (
+              <Box px="lg" pt="lg" pb="sm">
+                <RejoinBanners view={view} send={send} />
+              </Box>
+            )}
+            <ScrollArea flex={1} mih={0}>
+              <Box px="lg" pb="lg" pt={rejoin ? "sm" : "lg"}>
+                <CenterPanel view={view} send={send} />
+              </Box>
+            </ScrollArea>
+          </Stack>
         </Paper>
-        <ActionColumn view={view} send={send} teams={<TeamList view={view} send={send} onEdit={() => setTeamsOpen(true)} />} />
-      <TeamsDrawer view={view} send={send} opened={teamsOpen} onClose={() => setTeamsOpen(false)} />
+        <ActionColumn
+          view={view}
+          send={send}
+          offline={status !== "open"}
+          teams={(guard) => <TeamList view={view} send={send} guard={guard} onEdit={() => setTeamsOpen(true)} />}
+        />
       </Flex>
+      <TeamsDrawer view={view} send={send} opened={teamsOpen} onClose={() => setTeamsOpen(false)} />
     </Stack>
   );
 }

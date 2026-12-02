@@ -1,4 +1,5 @@
 import { Alert, Stack, Text } from "@mantine/core";
+import type { ReactNode } from "react";
 import { useServerClock } from "../../lib/clock";
 import { typedChars } from "../../lib/typing";
 import type { QuestionData, TypingView } from "../../lib/types";
@@ -33,7 +34,7 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
   const answer = current.answer || "—";
   const firstAt = j.buzzes[0]?.at ?? 0;
 
-  let status: React.ReactNode = null;
+  let status: ReactNode = null;
   if (j.phase === "question") {
     if (j.answering_team_id) {
       status = (

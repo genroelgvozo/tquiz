@@ -1,6 +1,7 @@
 import { ActionIcon, Box, Button, Divider, Drawer, Group, NumberInput, Stack, Text } from "@mantine/core";
 import { Fragment, useState } from "react";
 import { confirmDialog, promptDialog } from "../dialogs";
+import { adjustHint } from "./teams";
 import type { PanelProps } from "./types";
 
 export default function TeamsDrawer({ view, send, opened, onClose }: PanelProps & { opened: boolean; onClose: () => void }) {
@@ -19,7 +20,7 @@ export default function TeamsDrawer({ view, send, opened, onClose }: PanelProps 
     <Drawer opened={opened} onClose={onClose} position="right" size={480} title="Команды">
       <Stack gap="sm">
         <Text size="sm" c="dimmed">
-          Правка идёт в счёт текущего тура
+          {adjustHint(view)}
         </Text>
         {state.teams.length === 0 && <Text c="dimmed">Пока никого</Text>}
         {state.teams.map((t, i) => (

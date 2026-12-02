@@ -25,7 +25,8 @@ export async function runStep(view: AdminView, action: StepAction, send: Send): 
   }
 }
 
-/** A button of the action column. */
+/** A button of the action column, or the centre's ← / → in a free round (`free_goto`, the one place
+ * that asks `freeNavConfirm` before `open_question`). */
 export async function runColumn(view: AdminView, run: Run, send: Send): Promise<void> {
   switch (run.type) {
     case "step":
