@@ -737,3 +737,10 @@
 .scr-standings tr.first b {
   color: var(--accent);
 }
+
+/* the timer's hint and its paused/finished label are pale grey in theme.css (phones); full colour on the TV */
+.scr-root .phase-timer-hint,
+.scr-root .phase-timer.status-finished .phase-timer-label,
+.scr-root .phase-timer.status-paused .phase-timer-label {
+  color: var(--text);
+}
