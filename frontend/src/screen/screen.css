@@ -79,7 +79,7 @@
   display: inline-block;
   vertical-align: top;
   white-space: pre;
-  color: var(--muted);
+  color: var(--text);
   font-weight: 500;
 }
 
@@ -135,8 +135,9 @@
   font-size: 1.3em;
 }
 
+/* kept for the hierarchy by size and weight; the colour is full: pale grey is unreadable on a TV */
 .scr-muted {
-  color: var(--muted);
+  color: var(--text);
 }
 
 .scr-accent {
@@ -503,7 +504,7 @@
 
 .scr-q-audio {
   font-size: 4em;
-  color: var(--muted);
+  color: var(--text);
 }
 
 .scr-options {
@@ -592,7 +593,7 @@
 }
 
 .scr-rank .n {
-  color: var(--muted);
+  color: var(--text);
   width: 1.5em;
 }
 
@@ -680,7 +681,7 @@
 /* th keeps the table's font size so em-based padding and column widths match the body cells;
    only the label inside is smaller */
 .scr-standings th {
-  color: var(--muted);
+  color: var(--text);
   font-weight: 400;
 }
 
@@ -712,7 +713,7 @@
 }
 
 .scr-standings .n {
-  color: var(--muted);
+  color: var(--text);
   width: 1.5em;
   text-align: left;
 }
@@ -725,7 +726,7 @@
 }
 
 .scr-standings .round {
-  color: var(--muted);
+  color: var(--text);
 }
 
 .scr-standings tr.first b {
