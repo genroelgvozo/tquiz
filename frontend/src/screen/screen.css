@@ -273,11 +273,16 @@
   }
 }
 
-/* .qr (theme.css) gives the white plate; border-box, so the padding is added to the code's 58vh */
+/*
+ * .qr (theme.css) gives the white plate; border-box, so the padding is added to the code's side. The side is 58vh,
+ * and on a screen narrower than 16:9 (a 4:3 projector) it follows the width instead, so the title's column keeps its
+ * share: the title's font follows the width too.
+ */
 .qr.scr-lobby-qr {
+  --side: min(58vh, 32.6vw);
   flex: none;
-  width: calc(58vh + 3.2vh);
-  height: calc(58vh + 3.2vh);
+  width: calc(var(--side) + 3.2vh);
+  height: calc(var(--side) + 3.2vh);
   padding: 1.6vh;
   border-radius: 1.2vh;
   box-shadow: 0 0.6vh 2.4vh var(--shadow);
