@@ -143,34 +143,149 @@
   color: var(--accent);
 }
 
-/* lobby */
+/* lobby: the title, the captions and the teams on the left, the QR on the right; 7vw sides with the root's padding */
 .scr-lobby {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 5vw;
+  padding: 0 3vw;
 }
 
-.scr-lobby-side {
+.scr-lobby-info {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1.2vh;
-  min-width: 30vw;
+  gap: 2.4vh;
 }
 
-.scr-quiz-title {
-  font-size: 1.1em;
+/* the host hid the QR: the title and the teams in one column in the middle */
+.scr-lobby-noqr .scr-lobby-info {
+  flex: 0 1 auto;
+  max-width: 80vw;
+  align-items: center;
+  text-align: center;
+}
+
+.scr-lobby-noqr .scr-lobby-teams {
+  justify-content: center;
+}
+
+.scr-lobby-title {
+  font-family: "Unbounded", var(--font);
+  font-weight: 800;
+  font-size: calc(4.6em * var(--k, 1));
+  line-height: 1.05;
+  letter-spacing: -0.01em;
   color: var(--accent);
-  font-weight: 600;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-.scr-team-list {
+.scr-lobby-rule {
+  width: 7vw;
+  height: 0.9vh;
+  border-radius: 1vh;
+  background: var(--second);
+}
+
+.scr-lobby-cap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6vh;
+}
+
+.scr-lobby-scan {
+  font-size: 1.15em;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.scr-lobby-addr {
+  font-size: 1.15em;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.scr-lobby-teams {
   list-style: none;
-  padding: 0;
   margin: 2vh 0 0;
-  font-size: 1.2em;
-  line-height: 1.8;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2vh 0.8vw;
+}
+
+/* a team: a plate of its own, readable over any background picture */
+.scr-lobby-team {
+  display: inline-flex;
+  max-width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 99em;
+  padding: 0.35em 0.9em;
+  font-size: 1.1em;
+  font-weight: 600;
+  box-shadow: 0 0.3vh 1.2vh var(--shadow);
+}
+
+.scr-lobby-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scr-lobby-ok {
+  color: var(--accent);
+  margin-right: 0.35em;
+}
+
+.scr-lobby-wait {
+  font-size: 1.1em;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.scr-lobby-dots > span {
+  animation: scr-lobby-blink 1.4s infinite both;
+}
+
+.scr-lobby-dots > span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.scr-lobby-dots > span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes scr-lobby-blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.15;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* .qr (theme.css) gives the white plate; border-box, so the padding is added to the code's 58vh */
+.qr.scr-lobby-qr {
+  flex: none;
+  width: calc(58vh + 3.2vh);
+  height: calc(58vh + 3.2vh);
+  padding: 1.6vh;
+  border-radius: 1.2vh;
+  box-shadow: 0 0.6vh 2.4vh var(--shadow);
+}
+
+.scr-lobby-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /*

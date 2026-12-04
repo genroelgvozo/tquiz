@@ -13,6 +13,7 @@ import { Backdrop } from "./Backdrop";
 import { variants } from "./motion";
 import { stageScene, type Scene } from "./scene";
 import { SceneStage } from "./SceneStage";
+import "@fontsource/unbounded/800.css";
 import "./screen.css";
 import { SoundControls } from "./SoundControls";
 import { useBackgroundMusic } from "./useBackgroundMusic";
