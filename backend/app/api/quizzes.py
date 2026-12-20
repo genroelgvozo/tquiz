@@ -82,6 +82,10 @@ class QuestionUpdate(BaseModel):
     input_seconds: int | None = Field(default=None, ge=0, le=3600)
 
 
+class RoundNominal(BaseModel):
+    nominal: int = Field(ge=0)
+
+
 class MoveBody(BaseModel):
     delta: Literal[-1, 1]
 
@@ -338,6 +342,20 @@ def move_round(round_id: int, body: MoveBody, request: Request, session: Session
     return _payload(session, request, rnd.quiz_id)
 
 
+@router.post("/api/rounds/{round_id}/nominal")
+def set_round_nominal(round_id: int, body: RoundNominal, request: Request, session: Session = Depends(get_session)) -> dict:
+    """One nominal for every question of a free input round."""
+    rnd = _get(session, Round, round_id)
+    _ensure_unlocked(request, rnd.quiz_id)
+    if rnd.kind != "free":
+        raise HTTPException(422, "Номинал есть только в туре со свободным вводом")
+    for q in session.exec(select(Question).where(Question.round_id == round_id)).all():
+        q.nominal = body.nominal
+        session.add(q)
+    session.commit()
+    return _payload(session, request, rnd.quiz_id)
+
+
 # ---------- categories ----------
 
 
@@ -407,7 +425,11 @@ def create_question(round_id: int, body: QuestionCreate, request: Request, sessi
         if body.category_id is not None:
             raise HTTPException(422, "В туре со свободным вводом нет тем")
         pos = _next_position(session, Question, Question.round_id == round_id)
-        question = Question(round_id=round_id, position=pos)
+        # a new question takes the nominal of the last one, so a round set to one nominal stays that way
+        last = session.exec(
+            select(Question.nominal).where(Question.round_id == round_id).order_by(Question.position.desc(), Question.id.desc())
+        ).first()
+        question = Question(round_id=round_id, position=pos, nominal=1 if last is None else last)
     session.add(question)
     session.commit()
     return _payload(session, request, rnd.quiz_id)

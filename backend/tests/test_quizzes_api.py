@@ -75,6 +75,33 @@ def test_move_question_to_index_locked(admin_client, client):
     assert admin_client.post(f"/api/questions/{ids['2']}/move-to", json={"index": 0}).status_code == 409
 
 
+def test_round_nominal_sets_every_question(admin_client):
+    qid, ids = _free_round_with_questions(admin_client, ["1", "2", "3"])
+    admin_client.patch(f"/api/questions/{ids['2']}", json={"nominal": 5})
+    round_id = admin_client.get(f"/api/quizzes/{qid}").json()["quiz"]["rounds"][0]["id"]
+    p = admin_client.post(f"/api/rounds/{round_id}/nominal", json={"nominal": 2}).json()
+    assert [q["nominal"] for q in p["quiz"]["rounds"][0]["questions"]] == [2, 2, 2]
+    assert admin_client.post(f"/api/rounds/{round_id}/nominal", json={"nominal": -1}).status_code == 422
+
+
+def test_round_nominal_rejected_for_jeopardy_and_locked(admin_client, client):
+    _, resp = _jeopardy(admin_client)
+    jeopardy_id = resp.json()["quiz"]["rounds"][0]["id"]
+    assert admin_client.post(f"/api/rounds/{jeopardy_id}/nominal", json={"nominal": 2}).status_code == 422
+    qid, _ = _free_round_with_questions(admin_client, ["1"])
+    round_id = admin_client.get(f"/api/quizzes/{qid}").json()["quiz"]["rounds"][0]["id"]
+    client.app.state.locked_quiz_id = lambda: qid
+    assert admin_client.post(f"/api/rounds/{round_id}/nominal", json={"nominal": 2}).status_code == 409
+
+
+def test_new_free_question_takes_last_nominal(admin_client):
+    qid, ids = _free_round_with_questions(admin_client, ["1", "2"])
+    admin_client.patch(f"/api/questions/{ids['2']}", json={"nominal": 3})
+    round_id = admin_client.get(f"/api/quizzes/{qid}").json()["quiz"]["rounds"][0]["id"]
+    p = admin_client.post(f"/api/rounds/{round_id}/questions", json={}).json()
+    assert [q["nominal"] for q in p["quiz"]["rounds"][0]["questions"]] == [1, 3, 3]
+
+
 def test_copy_quiz_deep(admin_client):
     qid = make_quiz(admin_client)
     admin_client.post(f"/api/quizzes/{qid}/rounds", json={"title": "1", "kind": "free"})

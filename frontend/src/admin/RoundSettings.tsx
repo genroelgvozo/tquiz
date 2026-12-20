@@ -1,4 +1,5 @@
 import { Box, Button, Checkbox, Group, Input, NumberInput, Select, SimpleGrid, Stack, TextInput } from "@mantine/core";
+import { useState } from "react";
 import type { RoundData } from "../lib/types";
 import { formatCellValues, parseCellValues } from "./cellValues";
 import { confirmDialog } from "./dialogs";
@@ -27,6 +28,45 @@ function NumberField(props: { label?: string; value: number; min?: number; onSav
         const v = Number(e.currentTarget.value);
         if (Number.isFinite(v) && v !== props.value) props.onSave(v);
       }}
+    />
+  );
+}
+
+/** The nominal all questions of the round share, or null while they differ. */
+function commonNominal(round: RoundData): number | null {
+  return new Set(round.questions.map((q) => q.nominal)).size === 1 ? round.questions[0].nominal : null;
+}
+
+/** One nominal for every question of a free round. Empty while the questions differ; overwriting those asks first. */
+function RoundNominalField({ round, mutate }: { round: RoundData; mutate: Mutate }) {
+  const common = commonNominal(round);
+  const [value, setValue] = useState<string | number>(common ?? "");
+  const reset = () => setValue(common ?? "");
+
+  const save = async () => {
+    if (typeof value !== "number" || value === common) return reset();
+    if (common === null) {
+      const ok = await confirmDialog({
+        title: `Поставить номинал ${value} всем вопросам тура?`,
+        message: "Сейчас у вопросов тура разный номинал.",
+        confirmLabel: "Поставить",
+      });
+      if (!ok) return reset();
+    }
+    if (!(await mutate("POST", `/api/rounds/${round.id}/nominal`, { nominal: value }))) reset();
+  };
+
+  return (
+    <NumberInput
+      label="Номинал всех вопросов"
+      description="Ставится каждому вопросу тура, новый вопрос берёт номинал последнего"
+      placeholder="разный"
+      min={0}
+      allowDecimal={false}
+      allowNegative={false}
+      value={value}
+      onChange={setValue}
+      onBlur={save}
     />
   );
 }
@@ -125,6 +165,10 @@ export default function RoundSettings({
             <NumberField value={round.discuss_seconds} onSave={(v) => patch({ discuss_seconds: v })} />
           </Input.Wrapper>
           <NumberField label="Ввод ответа, секунд" value={round.input_seconds} onSave={(v) => patch({ input_seconds: v })} />
+          {round.questions.length > 0 && (
+            // remounts when the saved nominal changes, so the field shows the new value
+            <RoundNominalField key={commonNominal(round) ?? "mixed"} round={round} mutate={mutate} />
+          )}
           <Checkbox
             label="Ставки (верно ×2, неверно −1 номинал)"
             checked={round.stakes}
