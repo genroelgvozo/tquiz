@@ -7,6 +7,7 @@ from app.game.commands import (
     OpenQuestion,
     ReviewGoto,
     ReviewShowAnswer,
+    ShowAnswer,
     StartReview,
     SubmitAnswer,
     TimerAdd,
@@ -99,6 +100,8 @@ def accepts_answers(game: "Game") -> bool:
     free = game.state.free
     if free is None or game.state.stage != "free" or free.phase != "question":
         return False
+    if current_question(game).id in free.revealed:
+        return False  # the answer is already on the screen, grace second included
     if free.timer.status != "finished":
         return True
     return free.timer.deadline is not None and game.now() <= free.timer.deadline + ANSWER_GRACE
@@ -112,6 +115,8 @@ def _open(game: "Game", index: int) -> None:
     question = rnd.questions[index]
     free.index = index
     free.timer = _timer_for(rnd, question)
+    if rnd.answer_each and question.id in free.revealed:
+        free.timer.status = "finished"  # its answer is on the screen: the question never reopens
     if question.id not in free.opened:
         free.opened.append(question.id)
     game.audio_for(question)
@@ -207,6 +212,8 @@ def _start_review(game: "Game", cmd: StartReview) -> None:
     free = _free(game)
     if free.phase == "review":
         raise GameError("Разбор уже идёт")
+    if game.current_round().answer_each:
+        raise GameError("В этом туре ответы показывают после каждого вопроса")
     free.phase = "review"
     game.set_audio("stop")
     _enter_review(game, 0)
@@ -226,6 +233,20 @@ def _review_show_answer(game: "Game", cmd: ReviewShowAnswer) -> None:
     question_id = review_question(game).id
     if question_id not in free.revealed:
         free.revealed.append(question_id)
+
+
+def _show_answer(game: "Game", cmd: ShowAnswer) -> None:
+    free = _free(game)
+    if free.phase != "question":
+        raise GameError("Идёт разбор")
+    if not game.current_round().answer_each:
+        raise GameError("В этом туре ответы показывают на разборе")
+    if free.timer.status != "finished":
+        raise GameError("Сначала завершите таймер")
+    question_id = current_question(game).id
+    if question_id in free.revealed:
+        raise GameError("Ответ уже показан")
+    free.revealed.append(question_id)
 
 
 def _mark(game: "Game", cmd: Mark) -> None:
@@ -277,6 +298,7 @@ HANDLERS: dict = {
     StartReview: _start_review,
     ReviewGoto: _review_goto,
     ReviewShowAnswer: _review_show_answer,
+    ShowAnswer: _show_answer,
     Mark: _mark,
 }
 

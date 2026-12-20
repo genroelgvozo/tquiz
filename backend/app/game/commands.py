@@ -145,6 +145,12 @@ class StartReview(_Cmd):
     type: Literal["start_review"] = "start_review"
 
 
+class ShowAnswer(_Cmd):
+    """A round with the answer after each question: show the current question's answer on the screen."""
+
+    type: Literal["show_answer"] = "show_answer"
+
+
 class ReviewGoto(_Cmd):
     type: Literal["review_goto"] = "review_goto"
     index: int
@@ -190,7 +196,7 @@ AdminCommand = Annotated[
         ApproveRejoin, RejectRejoin, AdjustScore, Undo, SetOverlay, AudioControl, MusicToggle,
         SetChooser, OpenCell, SetSecretRecipient, OpenButtons, Judge, Reveal, ToBoard,
         OpenQuestion, TimerStart, TimerPause, TimerResume, TimerAdd, TimerFinish,
-        StartReview, ReviewGoto, ReviewShowAnswer, Mark,
+        StartReview, ReviewGoto, ReviewShowAnswer, ShowAnswer, Mark,
     ],
     Field(discriminator="type"),
 ]

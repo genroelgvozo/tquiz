@@ -354,9 +354,10 @@ def _screen_free(game: Game, rnd: RoundData) -> ScreenFree:
     free = game.state.free
     total = len(rnd.questions)
     reviewing = free.phase == "review"
-    show_answer = reviewing and free.answer_shown
     index = free.review_index if reviewing else free.index
     current = rnd.questions[index]
+    # in the questions only `show_answer` (a round with the answer after each question) fills `revealed`
+    show_answer = free.answer_shown if reviewing else current.id in free.revealed
     return ScreenFree(
         phase=free.phase,
         number=index + 1,

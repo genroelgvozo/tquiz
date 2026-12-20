@@ -386,6 +386,7 @@ export type AdminCommand =
   | { type: "start_review" }
   | { type: "review_goto"; index: number }
   | { type: "review_show_answer" }
+  | { type: "show_answer" }
   | { type: "mark"; question_id: number; team_id: string; correct: boolean | null; text: string; option: number | null };
 
 export type TeamCommand =

@@ -10,10 +10,10 @@ from app.quizdata import media_ref
 from tests.factories import FakeClock, free_round, make_quiz, new_game, q, round_score
 
 
-def setup(stakes=False, questions=None):
+def setup(stakes=False, questions=None, answer_each=False):
     clock = FakeClock()
     qs = questions or [q(1, answer="Грачи прилетели"), q(2, answer="Брат", options=["А", "Б", "В"], correct_option=1)]
-    g = new_game(make_quiz([free_round(10, qs, stakes=stakes)]), clock=clock)
+    g = new_game(make_quiz([free_round(10, qs, stakes=stakes, answer_each=answer_each)]), clock=clock)
     a, b, c = (g.join(n).team_id for n in ("А", "Б", "В"))
     g.apply_admin(StartGame())
     g.apply_admin(StartRound())
@@ -216,3 +216,62 @@ def test_changing_mark_changes_round_points_and_revisit_does_not_double():
 def test_open_question_with_audio_plays_it():
     g, *_ = setup(questions=[q(1, media=media_ref("a" * 32 + ".mp3", "audio"))])
     assert g.state.audio.action == "play"
+
+
+# ---------- the answer right after each question ----------
+
+
+def test_show_answer_only_after_timer_and_once():
+    g, clock, *_ = setup(answer_each=True)
+    with pytest.raises(GameError, match="Сначала завершите таймер"):
+        g.apply_admin(ShowAnswer())
+    g.apply_admin(TimerStart())
+    with pytest.raises(GameError, match="Сначала завершите таймер"):
+        g.apply_admin(ShowAnswer())
+    g.apply_admin(TimerFinish())
+    g.apply_admin(ShowAnswer())
+    assert g.state.free.revealed == [1] and g.state.free.phase == "question"
+    with pytest.raises(GameError, match="Ответ уже показан"):
+        g.apply_admin(ShowAnswer())
+
+
+def test_show_answer_needs_the_option():
+    g, *_ = setup()
+    g.apply_admin(TimerStart())
+    g.apply_admin(TimerFinish())
+    with pytest.raises(GameError, match="ответы показывают на разборе"):
+        g.apply_admin(ShowAnswer())
+
+
+def test_show_answer_closes_input_within_grace():
+    g, clock, a, *_ = setup(answer_each=True)
+    g.apply_admin(TimerStart())
+    clock.advance(75)
+    g.tick()
+    g.apply_admin(ShowAnswer())
+    clock.advance(0.5)  # still inside ANSWER_GRACE
+    with pytest.raises(GameError, match="Приём ответов закрыт"):
+        g.apply_team(a, SubmitAnswer(text="поздно"))
+
+
+def test_back_to_revealed_question_stays_closed():
+    g, clock, a, *_ = setup(answer_each=True)
+    g.apply_admin(TimerStart())
+    g.apply_admin(TimerFinish())
+    g.apply_admin(ShowAnswer())
+    g.apply_admin(OpenQuestion(index=1))
+    g.apply_admin(OpenQuestion(index=0))
+    t = g.state.free.timer
+    assert (t.status, t.deadline) == ("finished", None) and g.state.free.revealed == [1]
+    with pytest.raises(GameError, match="Таймер уже запускали"):
+        g.apply_admin(TimerStart())
+    with pytest.raises(GameError, match="Приём ответов закрыт"):
+        g.apply_team(a, SubmitAnswer(text="заново"))
+    g.apply_admin(OpenQuestion(index=1))  # opened, answer not shown: the timer starts over as before
+    assert g.state.free.timer.status == "idle"
+
+
+def test_no_review_in_answer_each_round():
+    g, *_ = setup(answer_each=True)
+    with pytest.raises(GameError, match="ответы показывают после каждого вопроса"):
+        g.apply_admin(StartReview())

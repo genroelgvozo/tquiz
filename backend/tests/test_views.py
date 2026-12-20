@@ -38,6 +38,12 @@ def scripted_states():
         OpenQuestion(index=1), ("team", b, SubmitAnswer(option=1)), StartReview(), ReviewShowAnswer(), ReviewGoto(index=1),
         ReviewShowAnswer(), FinishGame(),
     ]
+    yield from _play(g, clock, steps)
+
+
+def _play(g, clock, steps):
+    """Yields (game, None), then applies the steps one by one and yields (game, step) after each:
+    ("wait", seconds) moves the clock and ticks, ("team", team_id, cmd) is a team command, the rest are host commands."""
     yield g, None
     for s in steps:
         if isinstance(s, tuple) and s[0] == "wait":
@@ -48,6 +54,29 @@ def scripted_states():
         else:
             g.apply_admin(s)
         yield g, s
+
+
+def answer_each_states():
+    """A free round with the answer after each question; yields (game, last_step) after every step."""
+    clock = FakeClock()
+    quiz = make_quiz(
+        [
+            free_round(
+                1,
+                [q(5, answer=SECRET_ANS, options=["x", "y"], correct_option=1, media=IMG), q(6, answer=SECRET_ANS)],
+                answer_each=True,
+            )
+        ]
+    )
+    g = new_game(quiz, clock=clock)
+    a = g.join("А").team_id
+    b = g.join("Б").team_id
+    steps = [
+        StartGame(), StartRound(), ("team", a, SubmitAnswer(option=1)), TimerStart(), TimerFinish(), ShowAnswer(),
+        OpenQuestion(index=1), ("team", b, SubmitAnswer(text="ответ команды Б")), TimerStart(), ("wait", 200),
+        ShowAnswer(), OpenQuestion(index=0), FinishGame(),
+    ]
+    yield from _play(g, clock, steps)
 
 
 def test_undo_label_only_in_admin_view():
@@ -309,3 +338,28 @@ def test_preload_includes_appearance_media():
     pre = screen_view(g, "u").preload
     assert pre == [QBG.url, QMUSIC.url, R1BG.url, R1INTRO.url]
     assert R2INTRO.url not in pre
+
+
+def test_answer_each_screen_answer_only_after_show():
+    seen = 0
+    for g, step in answer_each_states():
+        if g.state.stage != "free":
+            continue
+        s = screen_view(g, "u")
+        dumped = s.model_dump_json()
+        shown = g.current_round().questions[g.state.free.index].id in g.state.free.revealed
+        seen += shown
+        assert (SECRET_ANS in dumped) == shown, step
+        assert s.free.question.highlight_option == (1 if shown and g.state.free.index == 0 else None)
+        assert "correct_option" not in dumped and "ответ команды Б" not in dumped
+    assert seen
+
+
+def test_answer_each_never_reaches_teams():
+    for g, step in answer_each_states():
+        for t in g.state.teams:
+            v = team_view(g, t.id)
+            s = v.model_dump_json()
+            assert SECRET_ANS not in s and "correct_option" not in s and "/media/" not in s
+            if v.free and g.current_round().questions[g.state.free.index].id in g.state.free.revealed:
+                assert v.free.input_open is False, step
