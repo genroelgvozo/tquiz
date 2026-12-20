@@ -30,6 +30,13 @@ class Theme(BaseModel):
     second: str = HexColor
 
 
+class StageData(BaseModel):
+    """A hint stage of a jeopardy question: its own media and a (usually lower) price."""
+
+    media: MediaRef | None = None
+    value: int = 0
+
+
 class QuestionData(BaseModel):
     id: int
     position: int = 0
@@ -45,6 +52,17 @@ class QuestionData(BaseModel):
     correct_option: int | None = None
     discuss_seconds: int | None = None
     input_seconds: int | None = None
+    stages: list[StageData] = []
+
+    # Stage 0 is the question itself; a secret never has stages.
+    def stage_count(self) -> int:
+        return 1 if self.is_secret else 1 + len(self.stages)
+
+    def value_at(self, stage: int) -> int:
+        return self.value if stage == 0 else self.stages[stage - 1].value
+
+    def media_at(self, stage: int) -> MediaRef | None:
+        return self.media if stage == 0 else self.stages[stage - 1].media
 
 
 class CategoryData(BaseModel):
@@ -116,6 +134,13 @@ def _question_data(q: Question) -> QuestionData:
         correct_option=q.correct_option,
         discuss_seconds=q.discuss_seconds,
         input_seconds=q.input_seconds,
+        stages=[
+            StageData(
+                media=media_ref(s["media_filename"], s["media_kind"]) if s.get("media_filename") and s.get("media_kind") else None,
+                value=int(s.get("value", 0)),
+            )
+            for s in q.stages or []
+        ],
     )
 
 
