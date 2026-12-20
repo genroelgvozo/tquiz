@@ -10,6 +10,8 @@ export default function AnswerCards({ view, send, questionIndex }: PanelProps & 
   if (!free || !q) return null;
   const answers = free.answers[String(q.id)] ?? {};
   const marks = free.marks[String(q.id)] ?? {};
+  const bonusMarks = free.bonus_marks[String(q.id)] ?? {};
+  const withBonusMark = q.bonus > 0;
   const waiting = free.phase === "question" && free.index === questionIndex && free.timer.status !== "finished";
 
   return (
@@ -18,7 +20,8 @@ export default function AnswerCards({ view, send, questionIndex }: PanelProps & 
         const a = answers[t.id];
         const answered = !!a && hasAnswer(a);
         const m = marks[t.id] ?? null;
-        const unmarked = answered && m === null;
+        const bm = bonusMarks[t.id] ?? null;
+        const unmarked = answered && (m === null || (withBonusMark && bm === null));
         return (
           <Paper
             key={t.id}
@@ -39,6 +42,11 @@ export default function AnswerCards({ view, send, questionIndex }: PanelProps & 
                   <Text fz="md" lh={1.3}>
                     {answerLabel(q, a)}
                   </Text>
+                  {a.extra && (
+                    <Text fz="md" lh={1.3} c="dimmed">
+                      доп.: {a.extra}
+                    </Text>
+                  )}
                   <Group grow gap="xs">
                     <Button h={40} color="green" variant={m === true ? "filled" : "default"} onClick={() => send(markCommand(q.id, t.id, a, m, true))}>
                       ✓
@@ -47,6 +55,26 @@ export default function AnswerCards({ view, send, questionIndex }: PanelProps & 
                       ✗
                     </Button>
                   </Group>
+                  {withBonusMark && (
+                    <Group grow gap="xs">
+                      <Button
+                        h={32}
+                        color="green"
+                        variant={bm === true ? "filled" : "default"}
+                        onClick={() => send(markCommand(q.id, t.id, a, bm, true, "bonus"))}
+                      >
+                        бонус ✓
+                      </Button>
+                      <Button
+                        h={32}
+                        color="red"
+                        variant={bm === false ? "filled" : "default"}
+                        onClick={() => send(markCommand(q.id, t.id, a, bm, false, "bonus"))}
+                      >
+                        бонус ✗
+                      </Button>
+                    </Group>
+                  )}
                 </>
               ) : (
                 <Text c="dimmed">{waiting ? "ждём…" : "—"}</Text>

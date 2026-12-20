@@ -68,7 +68,7 @@ export default function QuestionForm({
     }
   };
 
-  const textField = (label: string, key: "text" | "answer", rows = 3) => (
+  const textField = (label: string, key: "text" | "answer" | "bonus_answer", rows = 3) => (
     <Textarea
       label={label}
       rows={rows}
@@ -92,7 +92,7 @@ export default function QuestionForm({
     />
   );
 
-  const integerField = (label: string, key: "value" | "nominal", min?: number) => (
+  const integerField = (label: string, key: "value" | "nominal" | "bonus", min?: number) => (
     <NumberInput
       label={label}
       min={min}
@@ -117,12 +117,16 @@ export default function QuestionForm({
             {integerField("Стоимость", "value")}
           </SimpleGrid>
         ) : (
-          <Box maw={200}>{integerField("Номинал", "nominal", 0)}</Box>
+          <SimpleGrid cols={2}>
+            {integerField("Номинал", "nominal", 0)}
+            {integerField("Бонус", "bonus", 0)}
+          </SimpleGrid>
         )}
       </Box>
 
       {textField("Текст вопроса", "text", 4)}
       {textField("Правильный ответ (видишь только ты)", "answer", 2)}
+      {!isJeopardy && question.bonus > 0 && textField("Доп. ответ (видишь только ты)", "bonus_answer", 2)}
 
       <Input.Wrapper label="Медиа (картинка или аудио)">
         <Group gap="xs" mt={4}>

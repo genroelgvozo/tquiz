@@ -111,6 +111,7 @@
   border-color: var(--accent);
 }
 
+.play-input:disabled,
 .play-textarea:disabled {
   opacity: 0.55;
 }

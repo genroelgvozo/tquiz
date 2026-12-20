@@ -5,7 +5,7 @@ import type { SocketStatus } from "../lib/socket";
 import { timerRemaining } from "../lib/timer";
 import type { Answer, TeamFree } from "../lib/types";
 
-const same = (a: Answer, b: Answer) => a.text === b.text && a.option === b.option && a.stake === b.stake;
+const same = (a: Answer, b: Answer) => a.text === b.text && a.option === b.option && a.extra === b.extra && a.stake === b.stake;
 const RESEND_AFTER_MS = 1500;
 
 /**
@@ -40,7 +40,7 @@ export default function FreeInputView({
 
   const sendDraft = (d: Answer) => {
     lastSent.current = Date.now();
-    send({ type: "answer", question_id: free.question_id, text: d.text, option: d.option, stake: d.stake });
+    send({ type: "answer", question_id: free.question_id, text: d.text, option: d.option, extra: d.extra, stake: d.stake });
   };
 
   const push = (next: Answer) => {
@@ -89,6 +89,16 @@ export default function FreeInputView({
               <b>{String.fromCharCode(65 + i)}.</b> {opt}
             </button>
           ))}
+          {free.extra_field && (
+            <input
+              className="play-input"
+              value={draft.extra}
+              disabled={locked}
+              maxLength={500}
+              placeholder="Доп. ответ"
+              onChange={(e) => push({ ...draft, extra: e.target.value })}
+            />
+          )}
         </div>
       ) : (
         <textarea
