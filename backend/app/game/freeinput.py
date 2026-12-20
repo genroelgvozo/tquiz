@@ -39,6 +39,20 @@ def premark(question: QuestionData, answer: Answer | None) -> bool | None:
     return True if normalize_answer(answer.text) == normalize_answer(question.answer) else None
 
 
+def has_extra_field(question: QuestionData) -> bool:
+    """A question with options and a bonus gets a field for the additional answer on the phone."""
+    return bool(question.options) and question.bonus > 0
+
+
+def premark_bonus(question: QuestionData, answer: Answer) -> bool | None:
+    """A text question has no separate field: its bonus waits for the host's ✓ and is ✗ until then."""
+    if not question.options or not answer.extra.strip():
+        return False
+    if question.bonus_answer.strip() and normalize_answer(answer.extra) == normalize_answer(question.bonus_answer):
+        return True
+    return None
+
+
 def points(nominal: int, stake: bool, mark: bool | None) -> int:
     if mark is True:
         return nominal * (2 if stake else 1)
@@ -57,12 +71,14 @@ def round_points(game: "Game") -> dict[str, int]:
         key = str(question.id)
         answers = free.answers.get(key, {})
         marks = free.marks.get(key, {})
+        bonus_marks = free.bonus_marks.get(key, {})
         for team in game.state.teams:
             answer = answers.get(team.id)
             mark = marks.get(team.id) if answer else False
-            result[team.id] = result.get(team.id, 0) + points(
-                question.nominal, answer.stake if answer else False, mark
-            )
+            score = points(question.nominal, answer.stake if answer else False, mark)
+            if question.bonus > 0 and answer and bonus_marks.get(team.id) is True:
+                score += question.bonus  # stakes never touch the bonus
+            result[team.id] = result.get(team.id, 0) + score
     return result
 
 
@@ -259,9 +275,14 @@ def _mark(game: "Game", cmd: Mark) -> None:
     answer = free.answers.get(key, {}).get(cmd.team_id)
     if answer is None:
         raise GameError("У команды нет ответа")
-    if (answer.text, answer.option) != (cmd.text, cmd.option):
+    if (answer.text, answer.option, answer.extra) != (cmd.text, cmd.option, cmd.extra):
         raise GameError("Ответ команды изменился — проверьте заново")
-    free.marks.setdefault(key, {})[cmd.team_id] = cmd.correct
+    if cmd.part == "bonus":
+        if game.current_round().find_question(cmd.question_id).bonus <= 0:
+            raise GameError("У вопроса нет бонуса")
+        free.bonus_marks.setdefault(key, {})[cmd.team_id] = cmd.correct
+    else:
+        free.marks.setdefault(key, {})[cmd.team_id] = cmd.correct
 
 
 # ---------- team handlers ----------
@@ -274,18 +295,31 @@ def _submit(game: "Game", team_id: str, cmd: SubmitAnswer) -> None:
     question = current_question(game)
     if cmd.question_id is not None and cmd.question_id != question.id:
         raise GameError("Вопрос уже сменился")
+    extra = cmd.extra[:ANSWER_MAX_LEN] if has_extra_field(question) else ""
     if question.options:
-        if cmd.option is None or not 0 <= cmd.option < len(question.options):
+        # with the extra field the team may write the additional answer before choosing an option
+        if cmd.option is None and not has_extra_field(question):
             raise GameError("Выберите вариант")
-        answer = Answer(option=cmd.option, stake=cmd.stake and rnd.stakes)
+        if cmd.option is not None and not 0 <= cmd.option < len(question.options):
+            raise GameError("Выберите вариант")
+        answer = Answer(option=cmd.option, extra=extra, stake=cmd.stake and rnd.stakes)
     else:
         answer = Answer(text=cmd.text[:ANSWER_MAX_LEN], stake=cmd.stake and rnd.stakes)
     key = str(question.id)
-    team_answers = game.state.free.answers.setdefault(key, {})
+    free = game.state.free
+    team_answers = free.answers.setdefault(key, {})
     previous = team_answers.get(team_id)
     team_answers[team_id] = answer
     if previous is None or (previous.text, previous.option) != (answer.text, answer.option):
-        game.state.free.marks.setdefault(key, {})[team_id] = premark(question, answer)
+        free.marks.setdefault(key, {})[team_id] = premark(question, answer)
+    if question.bonus > 0:
+        # the bonus is judged from the extra field, or from the text in a text question
+        if question.options:
+            changed = previous is None or previous.extra != answer.extra
+        else:
+            changed = previous is None or previous.text != answer.text
+        if changed:
+            free.bonus_marks.setdefault(key, {})[team_id] = premark_bonus(question, answer)
 
 
 HANDLERS: dict = {

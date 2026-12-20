@@ -62,6 +62,7 @@ class Timer(BaseModel):
 class Answer(BaseModel):
     text: str = ""
     option: int | None = None
+    extra: str = ""  # the additional answer next to the options of a question with a bonus
     stake: bool = False
 
 
@@ -73,6 +74,8 @@ class FreeState(BaseModel):
     answers: dict[str, dict[str, Answer]] = Field(default_factory=dict)
     review_index: int = 0
     marks: dict[str, dict[str, bool | None]] = Field(default_factory=dict)
+    # the same shape for the bonus of questions that have one
+    bonus_marks: dict[str, dict[str, bool | None]] = Field(default_factory=dict)
     # ids of questions that were opened / whose answer was shown on the screen
     opened: list[int] = Field(default_factory=list)
     revealed: list[int] = Field(default_factory=list)
