@@ -4,7 +4,7 @@ import type { QuestionData, RoundData } from "../src/lib/types.ts";
 import { incompleteCount, missingParts } from "../src/admin/questionStatus.ts";
 
 const AUDIO = { filename: "a.mp3", kind: "audio" as const, url: "/media/a.mp3" };
-const q = (over: Partial<QuestionData> = {}) => ({ text: "Q", answer: "A", media: null, options: [], correct_option: null, ...over });
+const q = (over: Partial<QuestionData> = {}) => ({ text: "Q", answer: "A", media: null, options: [], correct_option: null, bonus: 0, bonus_answer: "", ...over });
 
 test("filled question is complete", () => {
   assert.deepEqual(missingParts(q()), []);
@@ -43,4 +43,10 @@ test("incompleteCount counts jeopardy categories and free questions", () => {
   assert.equal(incompleteCount(jeopardy), 2);
   const free = { kind: "free", categories: [], questions: [q(), q({ options: ["x"] }), q({ answer: "" })] } as unknown as RoundData;
   assert.equal(incompleteCount(free), 2);
+});
+
+test("bonus without its answer", () => {
+  assert.deepEqual(missingParts(q({ bonus: 1, bonus_answer: " " })), ["нет доп. ответа"]);
+  assert.deepEqual(missingParts(q({ bonus: 0, bonus_answer: "" })), []);
+  assert.deepEqual(missingParts(q({ bonus: 1, bonus_answer: "1837" })), []);
 });
