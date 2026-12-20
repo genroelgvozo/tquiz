@@ -11,6 +11,7 @@ import {
   Group,
   NavLink,
   Paper,
+  ScrollArea,
   Stack,
   Text,
   TextInput,
@@ -32,6 +33,10 @@ import { startGame } from "./startGame";
 import { SectionLabel } from "./ui";
 
 type Selection = { kind: "round"; id: number } | { kind: "question"; id: number } | null;
+
+/** The form column sticks just under the app header; on a wide screen the form scrolls inside its frame. */
+const FORM_TOP = "calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-xs))";
+const FORM_MAX_HEIGHT = "calc(100dvh - var(--app-shell-header-offset, 0rem) - 2.5rem)";
 
 export type Mutate = (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
 
@@ -384,27 +389,33 @@ export default function QuizEditor() {
           </Fieldset>
         </Grid.Col>
 
-        <Grid.Col span={{ base: 12, md: 8 }}>
+        {/* the form follows the page down: a question far down the tree does not leave its form at the top */}
+        <Grid.Col span={{ base: 12, md: 8 }} pos={{ base: "static", md: "sticky" }} top={FORM_TOP}>
           <Fieldset variant="unstyled" disabled={locked} m={0}>
-            <Paper withBorder p="md">
-              {selectedRound && (
-                <RoundSettings
-                  key={selectedRound.id}
-                  round={selectedRound}
-                  mutate={mutate}
-                  onDeleted={() => setSelection(null)}
-                />
-              )}
-              {selectedQuestion && questionRound && (
-                <QuestionForm
-                  key={selectedQuestion.id}
-                  question={selectedQuestion}
-                  round={questionRound}
-                  mutate={mutate}
-                  onDeleted={() => setSelection(null)}
-                />
-              )}
-              {!selectedRound && !selectedQuestion && <Text c="dimmed">Выберите тур или вопрос слева.</Text>}
+            <Paper withBorder>
+              {/* a new selection starts at the top of its form */}
+              <ScrollArea.Autosize key={selection ? `${selection.kind}-${selection.id}` : "none"} mah={{ md: FORM_MAX_HEIGHT }}>
+                <Box p="md">
+                  {selectedRound && (
+                    <RoundSettings
+                      key={selectedRound.id}
+                      round={selectedRound}
+                      mutate={mutate}
+                      onDeleted={() => setSelection(null)}
+                    />
+                  )}
+                  {selectedQuestion && questionRound && (
+                    <QuestionForm
+                      key={selectedQuestion.id}
+                      question={selectedQuestion}
+                      round={questionRound}
+                      mutate={mutate}
+                      onDeleted={() => setSelection(null)}
+                    />
+                  )}
+                  {!selectedRound && !selectedQuestion && <Text c="dimmed">Выберите тур или вопрос слева.</Text>}
+                </Box>
+              </ScrollArea.Autosize>
             </Paper>
           </Fieldset>
         </Grid.Col>
