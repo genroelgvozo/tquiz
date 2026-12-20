@@ -6,12 +6,12 @@ import type { ColumnButton } from "../src/admin/console/step.ts";
 
 const TITLES = ["Разминка", "Литература", "Финал"];
 
-function round(kind: RoundKind, i: number) {
+function round(kind: RoundKind, i: number, answerEach = false) {
   if (kind === "jeopardy") {
     const qs = (base: number) => [1, 2, 3].map((n) => ({ id: base + n, value: n * 100 }));
     return { kind, title: TITLES[i], minus_on_wrong: true, categories: [{ questions: qs(i * 10) }, { questions: qs(i * 10 + 3) }], questions: [] };
   }
-  return { kind, title: TITLES[i], categories: [], questions: [1, 2, 3].map((n) => ({ id: i * 10 + n })) };
+  return { kind, title: TITLES[i], answer_each: answerEach, categories: [], questions: [1, 2, 3].map((n) => ({ id: i * 10 + n })) };
 }
 
 interface Opts {
@@ -26,6 +26,8 @@ interface Opts {
     review_index: number;
     answer_shown: boolean;
     unchecked: number;
+    answerEach: boolean;
+    revealed: number[];
   }>;
 }
 
@@ -35,7 +37,7 @@ function view(o: Opts): AdminView {
   const answers: Record<string, Record<string, { text: string; option: null; stake: boolean }>> = {};
   for (let i = 0; i < (f?.unchecked ?? 0); i++) answers[String(11 + i)] = { a: { text: "x", option: null, stake: false } };
   return {
-    quiz: { title: "Демо-квиз", rounds: kinds.map(round) },
+    quiz: { title: "Демо-квиз", rounds: kinds.map((k, i) => round(k, i, f?.answerEach ?? false)) },
     state: {
       stage: o.stage,
       round_index: o.round_index ?? -1,
@@ -57,6 +59,7 @@ function view(o: Opts): AdminView {
             answers,
             marks: {},
             opened: Object.keys(answers).map(Number),
+            revealed: f.revealed ?? [],
           }
         : null,
     },
@@ -315,4 +318,36 @@ test("menu: steps that are not the main button", () => {
   assert.deepEqual(menuItems(fView({ phase: "review", review_index: 2, answer_shown: true })), [finish]);
   assert.deepEqual(menuItems(fView({ phase: "review", review_index: 2, answer_shown: true }, 2, ["jeopardy", "jeopardy", "free"])), []);
   assert.deepEqual(menuItems(view({ stage: "finished", round_index: 2 })), []);
+});
+
+// ---------- the answer right after each question ----------
+
+test("answer each: show answer after the timer, then next question, then next round", () => {
+  const ae = (free: Opts["free"], round_index = 1, kinds?: RoundKind[]) => fView({ answerEach: true, ...free }, round_index, kinds);
+  assert.deepEqual(main(ae({ index: 0, timer: "idle" })), { kind: "button", button: btn("timer_start", "▶ Запустить таймер", send({ type: "timer_start" }), ["space"]) });
+  assert.deepEqual(main(ae({ index: 0, timer: "finished" })), {
+    kind: "button",
+    button: btn("show_answer", "Показать ответ", send({ type: "show_answer" }), []),
+  });
+  assert.deepEqual(main(ae({ index: 0, timer: "finished", revealed: [11] })), {
+    kind: "button",
+    button: btn("free_goto:1", "Следующий вопрос →", { type: "free_goto", index: 1 }, ["space"]),
+  });
+  assert.deepEqual(main(ae({ index: 2, timer: "finished", revealed: [13] })), stepSlot("next_round", "След. тур →"));
+  assert.deepEqual(main(ae({ index: 2, timer: "finished", revealed: [23] }, 2, ["jeopardy", "jeopardy", "free"])), stepSlot("finish_game", "Завершить игру"));
+});
+
+test("answer each: unfinished until every answer is shown and checked", () => {
+  const ae = (free: Opts["free"]) => fView({ answerEach: true, index: 2, timer: "finished", ...free });
+  assert.equal(roundProgress(ae({ revealed: [11, 12] })).unfinished, true);
+  assert.equal(roundProgress(ae({ revealed: [11, 12, 13] })).unfinished, false);
+  assert.equal(roundProgress(ae({ revealed: [11, 12, 13], unchecked: 1 })).unfinished, true);
+  assert.deepEqual(stepConfirm(ae({ revealed: [11, 12, 13] }), "next_round"), { title: "Перейти к следующему туру?", confirmLabel: "Перейти" });
+});
+
+test("answer each: menu has the plain next round, no review", () => {
+  const next = { action: "next_round", label: "След. тур →" };
+  const finish = { action: "finish_game", label: "Завершить игру" };
+  assert.deepEqual(menuItems(fView({ answerEach: true, index: 0 })), [next, finish]);
+  assert.deepEqual(menuItems(fView({ answerEach: true, index: 2, timer: "finished", revealed: [13] })), [finish]);
 });

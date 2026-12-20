@@ -22,6 +22,11 @@ function currentRound(view: AdminView): RoundData | undefined {
   return view.quiz.rounds[view.state.round_index];
 }
 
+/** A free round with the answer after each question: no review, the host shows each answer on the screen. */
+function answerEach(view: AdminView): boolean {
+  return currentRound(view)?.answer_each === true;
+}
+
 function isLastRound(view: AdminView): boolean {
   return view.state.round_index + 1 >= view.quiz.rounds.length;
 }
@@ -41,13 +46,20 @@ export function stageTitle(view: AdminView): string {
 
 /** A jeopardy round is unfinished while cells are left or a question is still open
  * (the cell enters `played` when it is opened). A free round is unfinished before
- * the review or while answers are unchecked. */
+ * the review, or with the answer after each question while some answer was not shown,
+ * and in both cases while answers are unchecked. */
 export function roundProgress(view: AdminView): { unchecked: number; unfinished: boolean } {
   const st = view.state;
   const round = currentRound(view);
   const unchecked = st.stage === "free" ? uncheckedCount(view) : 0;
   let unfinished = false;
-  if (st.stage === "free") unfinished = st.free?.phase === "question" || unchecked > 0;
+  if (st.stage === "free") {
+    const free = st.free;
+    const pending = answerEach(view)
+      ? (round?.questions ?? []).some((q) => !free?.revealed.includes(q.id))
+      : free?.phase === "question";
+    unfinished = pending || unchecked > 0;
+  }
   else if (st.stage === "jeopardy" && round && st.jeopardy) {
     const cells = round.categories.reduce((n, c) => n + c.questions.length, 0);
     unfinished = st.jeopardy.played.length < cells || st.jeopardy.phase === "question" || st.jeopardy.phase === "secret";
@@ -161,6 +173,12 @@ function freePlan(view: AdminView): ColumnPlan {
   if (t === "running") return plan(slot(sendBtn("timer_pause", "⏸ Пауза", { type: "timer_pause" }, ["space"], "main")), extra);
   if (t === "paused") return plan(slot(sendBtn("timer_resume", "▶ Продолжить", { type: "timer_resume" }, ["space"], "main")), extra);
   if (t === "finished") {
+    if (answerEach(view)) {
+      const question = currentRound(view)?.questions[free.index];
+      if (question && !free.revealed.includes(question.id))
+        return plan(slot(sendBtn("show_answer", "Показать ответ", { type: "show_answer" }, [], "main")));
+      if (free.index >= last) return plan(slot(nextOrFinish(view)));
+    }
     if (free.index < last) {
       const index = free.index + 1;
       return plan(slot({ key: `free_goto:${index}`, label: "Следующий вопрос →", run: { type: "free_goto", index }, keys: ["space"], tone: "main" }));
@@ -203,7 +221,7 @@ export function menuItems(view: AdminView): MenuItem[] {
   const items: MenuItem[] = [];
   if (st.stage === "intro") {
     if (!last) items.push({ action: "next_round", label: "Пропустить тур" });
-  } else if (st.stage === "free" && st.free?.phase === "question") {
+  } else if (st.stage === "free" && st.free?.phase === "question" && !answerEach(view)) {
     items.push({ action: "start_review", label: "Начать разбор" });
     if (!last) items.push({ action: "next_round", label: "След. тур без разбора" });
   } else if (!last) {

@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import type { AdminView, TimerStatus } from "../src/lib/types.ts";
 import { freeNavConfirm } from "../src/admin/console/freeNav.ts";
 
-function view(index: number, status: TimerStatus, opened: number[]): AdminView {
+function view(index: number, status: TimerStatus, opened: number[], revealed: number[] = []): AdminView {
   return {
     quiz: { rounds: [{ kind: "free", questions: [31, 32, 33, 34].map((id) => ({ id })) }] },
-    state: { round_index: 0, free: { phase: "question", index, timer: { status }, opened } },
+    state: { round_index: 0, free: { phase: "question", index, timer: { status }, opened, revealed } },
   } as unknown as AdminView;
 }
 
@@ -45,4 +45,12 @@ test("already opened question: confirm", () => {
 
 test("both reasons: one dialog with both sentences", () => {
   assert.equal(freeNavConfirm(view(2, "running", [31, 32, 33]), 1)?.message, `${RUNNING} ${OPENED}`);
+});
+
+test("question with the answer shown: nothing restarts, no confirm", () => {
+  assert.equal(freeNavConfirm(view(2, "finished", [31, 32, 33], [32]), 1), null);
+});
+
+test("answer shown but the timer runs: only the running reason", () => {
+  assert.equal(freeNavConfirm(view(2, "running", [31, 32, 33], [32]), 1)?.message, RUNNING);
 });
