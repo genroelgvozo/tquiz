@@ -319,7 +319,11 @@ def _submit(game: "Game", team_id: str, cmd: SubmitAnswer) -> None:
         else:
             changed = previous is None or previous.text != answer.text
         if changed:
-            free.bonus_marks.setdefault(key, {})[team_id] = premark_bonus(question, answer)
+            bonus_marks = free.bonus_marks.setdefault(key, {})
+            mark = premark_bonus(question, answer)
+            if not question.options and bonus_marks.get(team_id) is True:
+                mark = None  # the host gave the bonus for the old text: the new one waits for a look, not a silent ✗
+            bonus_marks[team_id] = mark
 
 
 HANDLERS: dict = {
