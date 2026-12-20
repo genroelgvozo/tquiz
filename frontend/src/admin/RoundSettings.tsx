@@ -130,6 +130,12 @@ export default function RoundSettings({
             checked={round.stakes}
             onChange={(e) => patch({ stakes: e.currentTarget.checked })}
           />
+          <Checkbox
+            label="Ответ сразу после вопроса"
+            description="Ответ показывают на экране после каждого вопроса, общего разбора в конце тура нет"
+            checked={round.answer_each}
+            onChange={(e) => patch({ answer_each: e.currentTarget.checked })}
+          />
         </>
       )}
 

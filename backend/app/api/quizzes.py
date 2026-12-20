@@ -47,6 +47,7 @@ class RoundUpdate(BaseModel):
     discuss_seconds: int | None = Field(default=None, ge=0, le=3600)
     input_seconds: int | None = Field(default=None, ge=0, le=3600)
     stakes: bool | None = None
+    answer_each: bool | None = None
     cell_values: list[int] | None = None
     background_filename: str | None = None
     intro_music_filename: str | None = None

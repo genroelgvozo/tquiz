@@ -40,6 +40,7 @@ def _add_missing_columns(engine: Engine) -> None:
             ("think_music_filename", "VARCHAR"),
             ("typewriter", "BOOLEAN NOT NULL DEFAULT 0"),
             ("type_speed", "INTEGER NOT NULL DEFAULT 15"),
+            ("answer_each", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
     }
     with engine.begin() as conn:

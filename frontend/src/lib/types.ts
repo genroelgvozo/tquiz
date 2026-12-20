@@ -51,6 +51,7 @@ export interface RoundData {
   discuss_seconds: number;
   input_seconds: number;
   stakes: boolean;
+  answer_each: boolean;
   cell_values: number[];
   background: MediaRef | null;
   intro_music: MediaRef | null;

@@ -34,6 +34,7 @@ class Round(SQLModel, table=True):
     discuss_seconds: int = 60
     input_seconds: int = 15
     stakes: bool = False
+    answer_each: bool = False  # the answer is shown on the screen after each question, no review
     # appearance
     background_filename: str | None = None
     intro_music_filename: str | None = None

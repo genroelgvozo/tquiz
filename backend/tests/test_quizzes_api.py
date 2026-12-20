@@ -184,6 +184,16 @@ def test_patch_round_appearance_and_typewriter(admin_client):
     assert rnd["intro_music"] is None and rnd["background"] is not None
 
 
+def test_patch_round_answer_each_and_copy(admin_client):
+    qid = make_quiz(admin_client)
+    rnd = admin_client.post(f"/api/quizzes/{qid}/rounds", json={"title": "Т", "kind": "free"}).json()["quiz"]["rounds"][0]
+    assert rnd["answer_each"] is False
+    rnd = admin_client.patch(f"/api/rounds/{rnd['id']}", json={"answer_each": True}).json()["quiz"]["rounds"][0]
+    assert rnd["answer_each"] is True
+    copy = admin_client.post(f"/api/quizzes/{qid}/copy").json()["quiz"]
+    assert copy["rounds"][0]["answer_each"] is True
+
+
 def test_copy_quiz_copies_appearance(admin_client):
     qid = make_quiz(admin_client)
     admin_client.patch(
@@ -217,8 +227,9 @@ def test_old_db_gets_appearance_columns(tmp_path):
     rcols = [r[1] for r in con.execute("PRAGMA table_info(round)")]
     for c in ("theme", "background_filename", "lobby_music_filename"):
         assert c in qcols
-    for c in ("background_filename", "intro_music_filename", "think_music_filename", "typewriter", "type_speed"):
+    for c in ("background_filename", "intro_music_filename", "think_music_filename", "typewriter", "type_speed", "answer_each"):
         assert c in rcols
     assert json.loads(con.execute("SELECT theme FROM quiz").fetchone()[0]) == CREAM
     assert con.execute("SELECT typewriter, type_speed FROM round").fetchone() == (0, 15)
+    assert con.execute("SELECT answer_each FROM round").fetchone() == (0,)
     con.close()

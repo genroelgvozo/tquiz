@@ -61,6 +61,7 @@ class RoundData(BaseModel):
     discuss_seconds: int = 60
     input_seconds: int = 15
     stakes: bool = False
+    answer_each: bool = False
     cell_values: list[int] = [100, 200, 300, 400, 500]
     background: MediaRef | None = None
     intro_music: MediaRef | None = None
@@ -134,6 +135,7 @@ def load_quiz_data(session: Session, quiz_id: int) -> QuizData:
             discuss_seconds=r.discuss_seconds,
             input_seconds=r.input_seconds,
             stakes=r.stakes,
+            answer_each=r.answer_each,
             cell_values=list(r.cell_values or DEFAULT_CELL_VALUES),
             background=_ref(r.background_filename, "image"),
             intro_music=_ref(r.intro_music_filename, "audio"),
