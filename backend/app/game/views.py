@@ -78,6 +78,8 @@ class ScreenQuestion(BaseModel):
     answer: str | None
     # option index to highlight after the answer is shown (named so that `correct_option` never appears)
     highlight_option: int | None = None
+    # the reference for the bonus of a free-input question, with the answer and only then
+    bonus_answer: str | None = None
 
 
 class BoardCell(BaseModel):
@@ -157,6 +159,7 @@ class TeamFree(BaseModel):
     number: int
     total: int
     options: list[str]
+    extra_field: bool
     stakes: bool
     input_open: bool
     answer: Answer
@@ -370,6 +373,7 @@ def _screen_free(game: Game, rnd: RoundData) -> ScreenFree:
             options=list(current.options),
             answer=_revealed_answer(current) if show_answer else None,
             highlight_option=current.correct_option if show_answer else None,
+            bonus_answer=current.bonus_answer if show_answer and current.bonus > 0 and current.bonus_answer.strip() else None,
         ),
     )
 
@@ -438,6 +442,7 @@ def team_view(game: Game, team_id: str) -> TeamView:
             number=index + 1,
             total=len(rnd.questions),
             options=list(current.options),
+            extra_field=freeinput.has_extra_field(current),
             stakes=rnd.stakes,
             input_open=freeinput.input_open(game),
             answer=own.model_copy() if own else Answer(),
