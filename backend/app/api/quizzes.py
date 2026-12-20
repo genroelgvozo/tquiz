@@ -68,6 +68,12 @@ class QuestionCreate(BaseModel):
     category_id: int | None = None
 
 
+class StageIn(BaseModel):
+    media_filename: str | None = None
+    media_kind: Literal["image", "audio"] | None = None
+    value: int = 0
+
+
 class QuestionUpdate(BaseModel):
     text: str | None = None
     answer: str | None = None
@@ -82,6 +88,7 @@ class QuestionUpdate(BaseModel):
     correct_option: int | None = None
     discuss_seconds: int | None = Field(default=None, ge=0, le=3600)
     input_seconds: int | None = Field(default=None, ge=0, le=3600)
+    stages: list[StageIn] | None = Field(default=None, max_length=2)
 
 
 class RoundNominal(BaseModel):
@@ -207,6 +214,16 @@ def _validate_question(q: Question) -> None:
         raise HTTPException(422, "Не указан тип медиа")
 
 
+def _clean_stage(stage: dict) -> dict:
+    """A stage as stored: all three keys, a stage without a file has no media kind either."""
+    filename, kind, value = stage.get("media_filename"), stage.get("media_kind"), stage.get("value", 0)
+    if not filename:
+        return {"media_filename": None, "media_kind": None, "value": value}
+    if kind is None:
+        raise HTTPException(422, "Не указан тип медиа")
+    return {"media_filename": filename, "media_kind": kind, "value": value}
+
+
 # ---------- quizzes ----------
 
 
@@ -282,6 +299,7 @@ def copy_quiz(quiz_id: int, request: Request, session: Session = Depends(get_ses
         for q in session.exec(select(Question).where(Question.round_id == r.id)).all():
             data = q.model_dump(exclude={"id", "round_id", "category_id"})
             data["options"] = list(q.options or [])
+            data["stages"] = [dict(s) for s in q.stages or []]
             session.add(Question(**data, round_id=nr.id, category_id=cat_map.get(q.category_id)))
     session.commit()
     return _payload(session, request, new_quiz.id)
@@ -444,10 +462,14 @@ def update_question(question_id: int, body: QuestionUpdate, request: Request, se
     _ensure_unlocked(request, rnd.quiz_id)
     changes = body.model_dump(exclude_unset=True)
     for key, value in changes.items():
-        if key in ("text", "answer", "value", "is_secret", "nominal", "bonus", "bonus_answer") and value is None:
+        if key in ("text", "answer", "value", "is_secret", "nominal", "bonus", "bonus_answer", "stages") and value is None:
             continue
         if key == "options":
             value = [o.strip() for o in (value or [])]
+        if key == "stages":
+            if value and rnd.kind != "jeopardy":
+                raise HTTPException(422, "Подсказки бывают только в своей игре")
+            value = [_clean_stage(s) for s in value]
         setattr(question, key, value)
     if not question.options:
         question.correct_option = None

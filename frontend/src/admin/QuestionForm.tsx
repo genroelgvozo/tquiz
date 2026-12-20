@@ -14,15 +14,27 @@ import {
   Textarea,
   TextInput,
 } from "@mantine/core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { uploadMedia } from "../lib/api";
-import type { QuestionData, RoundData } from "../lib/types";
+import { nextStageValue } from "../lib/stages";
+import type { MediaRef, QuestionData, RoundData, StageData } from "../lib/types";
 import { confirmDialog } from "./dialogs";
 import { notifyApiError } from "./notify";
 import type { Mutate } from "./QuizEditor";
 import { SectionLabel } from "./ui";
 
 const MAX_OPTIONS = 4;
+const MAX_STAGES = 2; // with the question itself, three stages
+
+const MEDIA_ACCEPT = "image/*,audio/*,.mp3,.m4a,.ogg,.wav";
+
+function MediaThumb({ media }: { media: MediaRef }) {
+  return media.kind === "image" ? (
+    <Image src={media.url} alt="" maw={260} mah={160} w="auto" fit="contain" radius="sm" />
+  ) : (
+    <audio controls src={media.url} preload="none" />
+  );
+}
 
 const QUESTION_TYPES = [
   { value: "normal", label: "обычный" },
@@ -48,6 +60,35 @@ export default function QuestionForm({
   const [options, setOptions] = useState<string[]>(question.options);
   const [correct, setCorrect] = useState<number | null>(question.correct_option);
   const [uploading, setUploading] = useState(false);
+  const [uploadingStage, setUploadingStage] = useState<number | null>(null);
+
+  // stages are edited locally and saved as a whole list, like the options. Every change starts from the
+  // latest local list (the ref), so a price typed just before «+ подсказка» or an upload that finishes
+  // seconds later never overwrites what the host did in between.
+  const [stages, setStages] = useState<StageData[]>(question.stages);
+  const latestStages = useRef(stages);
+  const saveStages = (next: StageData[]) => {
+    latestStages.current = next;
+    setStages(next);
+    return patch({
+      stages: next.map((s) => ({ media_filename: s.media?.filename ?? null, media_kind: s.media?.kind ?? null, value: s.value })),
+    });
+  };
+  const changeStage = (i: number, change: Partial<StageData>) =>
+    saveStages(latestStages.current.map((s, j) => (j === i ? { ...s, ...change } : s)));
+
+  const onStageUpload = async (i: number, file: File | null) => {
+    if (!file) return;
+    setUploadingStage(i);
+    try {
+      const media = await uploadMedia(file);
+      await changeStage(i, { media: { filename: media.filename, kind: media.kind, url: media.url } });
+    } catch (e) {
+      notifyApiError(e, "Не удалось загрузить файл");
+    } finally {
+      setUploadingStage(null);
+    }
+  };
 
   const saveOptions = (next: string[], nextCorrect: number | null) => {
     const filled = next.map((o) => o.trim());
@@ -130,7 +171,7 @@ export default function QuestionForm({
 
       <Input.Wrapper label="Медиа (картинка или аудио)">
         <Group gap="xs" mt={4}>
-          <FileButton accept="image/*,audio/*,.mp3,.m4a,.ogg,.wav" onChange={onUpload}>
+          <FileButton accept={MEDIA_ACCEPT} onChange={onUpload}>
             {(props) => (
               <Button variant="default" loading={uploading} {...props}>
                 {question.media ? "Заменить файл" : "Загрузить файл"}
@@ -145,14 +186,66 @@ export default function QuestionForm({
         </Group>
         {question.media && (
           <Box mt="xs">
-            {question.media.kind === "image" ? (
-              <Image src={question.media.url} alt="" maw={260} mah={160} w="auto" fit="contain" radius="sm" />
-            ) : (
-              <audio controls src={question.media.url} preload="none" />
-            )}
+            <MediaThumb media={question.media} />
           </Box>
         )}
       </Input.Wrapper>
+
+      {isJeopardy && !question.is_secret && (
+        <Box>
+          <SectionLabel>Подсказки</SectionLabel>
+          <Stack gap="sm">
+            {stages.map((stage, i) => (
+              // the count is in the key: after a removal the rows remount with fresh prices
+              <Stack key={`${stages.length}-${i}`} gap="xs">
+                <Group gap="xs" align="end">
+                  <NumberInput
+                    label={`Подсказка ${i + 2}, стоимость`}
+                    w={180}
+                    defaultValue={stage.value}
+                    onBlur={(e) => {
+                      const value = Number(e.currentTarget.value);
+                      if (value !== stage.value) changeStage(i, { value });
+                    }}
+                  />
+                  <FileButton accept={MEDIA_ACCEPT} onChange={(file) => onStageUpload(i, file)}>
+                    {(props) => (
+                      <Button variant="default" loading={uploadingStage === i} {...props}>
+                        {stage.media ? "Заменить файл" : "Загрузить файл"}
+                      </Button>
+                    )}
+                  </FileButton>
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size="input-sm"
+                    title="Убрать подсказку"
+                    onClick={() => saveStages(latestStages.current.filter((_, j) => j !== i))}
+                  >
+                    ✕
+                  </ActionIcon>
+                </Group>
+                {stage.media && <MediaThumb media={stage.media} />}
+              </Stack>
+            ))}
+            {stages.length < MAX_STAGES && (
+              <Box>
+                <Button
+                  size="compact-sm"
+                  variant="default"
+                  onClick={() => {
+                    const current = latestStages.current;
+                    if (current.length >= MAX_STAGES) return; // a second click before the re-render
+                    saveStages([...current, { media: null, value: nextStageValue({ value: question.value, stages: current }) }]);
+                  }}
+                >
+                  + подсказка
+                </Button>
+              </Box>
+            )}
+          </Stack>
+        </Box>
+      )}
 
       {!isJeopardy && (
         <>

@@ -3,7 +3,7 @@ import type { QuestionData, RoundData } from "../lib/types";
 
 /** Reasons the question is not filled in yet; empty when it is ready to play. */
 export function missingParts(
-  q: Pick<QuestionData, "text" | "answer" | "media" | "options" | "correct_option" | "bonus" | "bonus_answer">,
+  q: Pick<QuestionData, "text" | "answer" | "media" | "options" | "correct_option" | "bonus" | "bonus_answer" | "is_secret" | "stages">,
 ): string[] {
   const reasons: string[] = [];
   if (!q.text.trim() && !q.media) reasons.push("нет текста");
@@ -11,6 +11,11 @@ export function missingParts(
     if (q.correct_option === null) reasons.push("не отмечен верный вариант");
   } else if (!q.answer.trim()) reasons.push("нет ответа");
   if (q.bonus > 0 && !q.bonus_answer.trim()) reasons.push("нет доп. ответа");
+  if (!q.is_secret) {
+    q.stages.forEach((stage, i) => {
+      if (!stage.media) reasons.push(`нет картинки в подсказке ${i + 2}`);
+    });
+  }
   return reasons;
 }
 

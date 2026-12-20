@@ -33,6 +33,8 @@ class Buzz(BaseModel):
 class JeopardyState(BaseModel):
     phase: JeopardyPhase = "board"
     played: list[int] = Field(default_factory=list)
+    # hint stage of the open question: 0 is the question itself, then its stages
+    stage: int = 0
     chooser_team_id: str | None = None
     question_id: int | None = None
     secret_recipient_id: str | None = None

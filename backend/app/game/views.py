@@ -273,9 +273,11 @@ def _round_public(game: Game) -> RoundPublic | None:
     return RoundPublic(index=game.state.round_index, title=rnd.title, kind=rnd.kind, total=len(game.quiz.rounds))
 
 
-def _jeopardy_label(rnd: RoundData, question: QuestionData) -> str:
+def _jeopardy_label(rnd: RoundData, question: QuestionData, stage: int = 0) -> str:
     cat = rnd.category_of(question.id)
-    return f"{cat.name if cat else ''} · {question.value}"
+    label = f"{cat.name if cat else ''} · {question.value_at(stage)}"
+    count = question.stage_count()
+    return f"{label} · подсказка {stage + 1} из {count}" if count > 1 else label
 
 
 def _url(ref: MediaRef | None) -> str | None:
@@ -300,6 +302,8 @@ def _preload(game: Game) -> list[str]:
     if rnd is not None:
         for question in rnd.all_questions():
             add(question.media)
+            for stage in question.stages:
+                add(stage.media)
     add(game.quiz.background)
     add(game.quiz.lobby_music)
     rounds = game.quiz.rounds
@@ -328,15 +332,15 @@ def _screen_jeopardy(game: Game, rnd: RoundData) -> ScreenJeopardy:
     if current is not None and j.phase != "board":
         question_id = current.id
         question = ScreenQuestion(
-            title=_jeopardy_label(rnd, current),
+            title=_jeopardy_label(rnd, current, j.stage),
             text=None if j.phase == "secret" else current.text,
-            media=None if j.phase == "secret" else current.media,
+            media=None if j.phase == "secret" else current.media_at(j.stage),
             options=[],
             answer=current.answer if j.phase == "answer" else None,
             highlight_option=None,
         )
         # printing only while a plain question is live; in the answer the whole text is shown
-        if rnd.typewriter and j.phase == "question" and not current.is_secret:
+        if rnd.typewriter and j.phase == "question" and not current.is_secret and j.stage == 0:
             typing = TypingView(base=j.typed_base, since=j.typing_since, speed=rnd.type_speed)
     return ScreenJeopardy(
         phase=j.phase,
@@ -424,7 +428,7 @@ def team_view(game: Game, team_id: str) -> TeamView:
         current = jeopardy.current_question(game)
         lock = j.lockouts.get(team_id)
         jv = TeamJeopardy(
-            label=_jeopardy_label(rnd, current) if current is not None and j.phase != "board" else None,
+            label=_jeopardy_label(rnd, current, j.stage) if current is not None and j.phase != "board" else None,
             buzzer=jeopardy.buzzer_status(game, team_id),
             bar_ends_at=j.bar_ends_at,
             bar_seconds=rnd.bar_seconds,
