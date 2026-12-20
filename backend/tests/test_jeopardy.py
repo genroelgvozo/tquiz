@@ -309,3 +309,82 @@ def test_typing_off_by_default():
     g.apply_team(a, BuzzCmd())
     g.apply_admin(Judge(correct=False))
     assert (g.state.jeopardy.buttons, g.state.jeopardy.typing_since) == ("open", None)
+
+
+# ---------- the question track after a wrong answer ----------
+
+
+def _buzz_on_audio(teams=("А", "Б", "В")):
+    g, clock, ids = setup(teams=teams)
+    g.apply_admin(OpenCell(question_id=3))
+    reveal(g, clock)
+    g.apply_team(ids[0], BuzzCmd())
+    return g, clock, ids
+
+
+def test_wrong_answer_resumes_track_paused_by_buzz():
+    g, _, _ = _buzz_on_audio()
+    seq = g.state.audio.seq
+    g.apply_admin(Judge(correct=False))
+    assert (g.state.audio.action, g.state.audio.seq) == ("resume", seq + 1)
+
+
+def test_second_buzz_pauses_again_and_last_wrong_keeps_pause():
+    g, _, (a, b) = _buzz_on_audio(teams=("А", "Б"))
+    g.apply_admin(Judge(correct=False))
+    g.apply_team(b, BuzzCmd())
+    assert g.state.audio.action == "pause"
+    seq = g.state.audio.seq
+    g.apply_admin(Judge(correct=False))  # everyone is out: the answer is shown
+    assert g.state.jeopardy.phase == "answer"
+    assert (g.state.audio.action, g.state.audio.seq) == ("pause", seq)
+
+
+def test_correct_answer_keeps_pause():
+    g, _, _ = _buzz_on_audio()
+    seq = g.state.audio.seq
+    g.apply_admin(Judge(correct=True))
+    assert (g.state.audio.action, g.state.audio.seq) == ("pause", seq)
+
+
+def test_host_pause_before_buzz_stays_after_wrong():
+    g, clock, (a, *_) = setup()
+    g.apply_admin(OpenCell(question_id=3))
+    reveal(g, clock)
+    g.apply_admin(AudioControl(action="pause"))
+    seq = g.state.audio.seq
+    g.apply_team(a, BuzzCmd())
+    assert (g.state.audio.action, g.state.audio.seq) == ("pause", seq)  # the buzz sends nothing
+    g.apply_admin(Judge(correct=False))
+    assert (g.state.audio.action, g.state.audio.seq) == ("pause", seq)
+
+
+def test_host_touched_audio_during_answer_no_resume():
+    g, _, _ = _buzz_on_audio()
+    g.apply_admin(AudioControl(action="restart"))
+    seq = g.state.audio.seq
+    g.apply_admin(Judge(correct=False))
+    assert (g.state.audio.action, g.state.audio.seq) == ("restart", seq)
+
+
+def test_undo_wrong_answer_restores_pause():
+    g, _, _ = _buzz_on_audio()
+    g.apply_admin(Judge(correct=False))
+    g.apply_admin(Undo())
+    assert g.state.audio.action == "pause"
+
+
+def test_deleting_answering_team_resumes_track():
+    g, _, (a, *_) = _buzz_on_audio()
+    g.apply_admin(DeleteTeam(team_id=a))
+    assert g.state.jeopardy.buttons == "open" and g.state.audio.action == "resume"
+
+
+def test_wrong_answer_without_audio_sends_nothing():
+    g, clock, (a, *_) = setup()
+    g.apply_admin(OpenCell(question_id=1))
+    reveal(g, clock)
+    g.apply_team(a, BuzzCmd())
+    seq = g.state.audio.seq
+    g.apply_admin(Judge(correct=False))
+    assert (g.state.audio.action, g.state.audio.seq) == ("stop", seq)

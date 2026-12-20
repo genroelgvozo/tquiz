@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef } from "react";
-import type { AudioAction, ScreenView } from "../lib/types";
+import type { ScreenView } from "../lib/types";
+import { applyAudioCommand, isBlocked } from "./audioCommand";
 
 // 44-byte silent WAV used to unlock an <audio> player inside the user gesture
 export const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
 const AUDIO_RE = /\.(mp3|m4a|ogg|wav)$/i;
-
-/** The browser refused to play because the page has no permission to make sound (no user gesture yet). */
-export const isBlocked = (e: unknown) => (e as { name?: string } | null)?.name === "NotAllowedError";
 
 /**
  * Plays the silent clip on `p`; call it inside the user's click.
@@ -23,24 +21,6 @@ export function unlockPlayer(p: HTMLAudioElement): Promise<boolean> {
 function currentAudioUrl(view: ScreenView | null): string | null {
   const media = view?.jeopardy?.question?.media ?? view?.free?.question?.media ?? null;
   return media && media.kind === "audio" ? media.url : null;
-}
-
-function apply(player: HTMLAudioElement, action: AudioAction, onBlocked: () => void) {
-  const play = () =>
-    void player.play().catch((e: unknown) => {
-      if (isBlocked(e)) onBlocked();
-    });
-  if (action === "play") {
-    play();
-  } else if (action === "pause") {
-    player.pause();
-  } else if (action === "restart") {
-    player.currentTime = 0;
-    play();
-  } else {
-    player.pause();
-    player.currentTime = 0;
-  }
 }
 
 /**
@@ -93,7 +73,7 @@ export function useScreenAudio(view: ScreenView | null, unlocked: boolean, onBlo
       p.src = src;
       p.load();
     }
-    apply(p, action, () => {
+    applyAudioCommand(p, action, () => {
       lastSeq.current = null; // a playing track resumes after the next unlock
       blocked.current?.();
     });

@@ -88,7 +88,7 @@ export type Stage = "lobby" | "intro" | "jeopardy" | "free" | "finished";
 export type JeopardyPhase = "board" | "secret" | "question" | "answer";
 export type Buttons = "closed" | "bar" | "open" | "locked";
 export type TimerStatus = "idle" | "running" | "paused" | "finished";
-export type AudioAction = "play" | "pause" | "restart" | "stop";
+export type AudioAction = "play" | "pause" | "restart" | "stop" | "resume";
 
 export interface Buzz {
   team_id: string;

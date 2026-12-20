@@ -56,6 +56,7 @@ def _start_question(game: "Game", j: JeopardyState, at: float) -> None:
 
 def _after_wrong(game: "Game", j: JeopardyState) -> None:
     """Nobody is answering any more: either reopen buttons for the rest or end the question."""
+    paused_seq, j.buzz_pause_seq = j.buzz_pause_seq, None
     everyone_out = all(t.id in j.excluded for t in game.state.teams)
     if j.secret_recipient_id is not None or everyone_out:
         j.phase = "answer"
@@ -65,6 +66,9 @@ def _after_wrong(game: "Game", j: JeopardyState) -> None:
         j.bar_ends_at = None
         j.buzzes = []
         j.lockouts = {}
+        if paused_seq is not None and paused_seq == game.state.audio.seq:
+            # the rest listen on from where the buzz paused the track, unless the host touched the sound since
+            game.set_audio("resume")
         if game.current_round().typewriter:
             # printing goes on from where the accepted buzz froze it (secrets never get here)
             j.typing_since = game.now()
@@ -161,6 +165,7 @@ def _open_cell(game: "Game", cmd: OpenCell) -> None:
     j.starts_at = None
     j.typed_base = 0.0
     j.typing_since = None
+    j.buzz_pause_seq = None
     if question.is_secret:
         j.phase = "secret"
     else:
@@ -256,8 +261,10 @@ def _buzz(game: "Game", team_id: str, cmd: BuzzCmd) -> None:
             # the accepted buzz freezes printing: the rest of the question never appears
             j.typed_base += (now - j.typing_since) * game.current_round().type_speed
             j.typing_since = None
-        if _has_audio(current_question(game)):
+        j.buzz_pause_seq = None
+        if _has_audio(current_question(game)) and game.state.audio.action != "pause":
             game.set_audio("pause")
+            j.buzz_pause_seq = game.state.audio.seq
     elif j.buttons == "locked":
         if team_id != j.answering_team_id and all(b.team_id != team_id for b in j.buzzes):
             j.buzzes.append(Buzz(team_id=team_id, at=now))

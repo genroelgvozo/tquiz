@@ -8,7 +8,7 @@ Stage = Literal["lobby", "intro", "jeopardy", "free", "finished"]
 JeopardyPhase = Literal["board", "secret", "question", "answer"]
 Buttons = Literal["closed", "bar", "open", "locked"]
 TimerStatus = Literal["idle", "running", "paused", "finished"]
-AudioAction = Literal["play", "pause", "restart", "stop"]
+AudioAction = Literal["play", "pause", "restart", "stop", "resume"]
 
 
 class Team(BaseModel):
@@ -47,6 +47,8 @@ class JeopardyState(BaseModel):
     # letter-by-letter printing: chars printed = typed_base + (now - typing_since) * type_speed while typing_since is set
     typed_base: float = 0.0
     typing_since: float | None = None
+    # seq of the pause the accepted buzz sent: ✗ resumes the track only if no audio command came since
+    buzz_pause_seq: int | None = None
 
 
 class Timer(BaseModel):

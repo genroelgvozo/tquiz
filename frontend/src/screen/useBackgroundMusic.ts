@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { MusicNow } from "../lib/types";
 import { musicStep } from "./musicPlan";
-import { isBlocked, unlockPlayer } from "./useScreenAudio";
+import { isBlocked } from "./audioCommand";
+import { unlockPlayer } from "./useScreenAudio";
 
 /** The music that goes away fades out over this time, then pauses. */
 export const MUSIC_FADE_MS = 1000;
