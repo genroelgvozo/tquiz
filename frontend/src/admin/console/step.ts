@@ -2,7 +2,7 @@
 // the secondary buttons), the "⋯" menu and the step confirmations.
 // No React or Mantine here: tests run these with node:test.
 import { stageCount, stageValue } from "../../lib/stages.ts";
-import type { AdminCommand, AdminView, QuestionData, RoundData } from "../../lib/types";
+import type { AdminCommand, AdminView, JeopardyState, QuestionData, RoundData } from "../../lib/types";
 import { ROUND_KINDS } from "../roundKinds.ts";
 import { uncheckedCount } from "./check.ts";
 
@@ -120,6 +120,16 @@ function findQuestion(round: RoundData | undefined, id: number | null): Question
   return undefined;
 }
 
+/** What an open jeopardy question with nobody answering waits for: the reveal, the bar, a buzz,
+ * or the host (everyone was wrong at this hint stage and a next one is left). */
+export type JeopardyWait = "revealing" | "bar" | "open" | "stage_over";
+export function jeopardyWait(jp: Pick<JeopardyState, "starts_at" | "buttons">): JeopardyWait {
+  if (jp.starts_at !== null) return "revealing";
+  if (jp.buttons === "bar") return "bar";
+  if (jp.buttons === "closed") return "stage_over";
+  return "open";
+}
+
 function jeopardyPlan(view: AdminView): ColumnPlan {
   const jp = view.state.jeopardy;
   const round = currentRound(view);
@@ -154,10 +164,11 @@ function jeopardyPlan(view: AdminView): ColumnPlan {
       }
       const hint = nextHint("default");
       const withHint = hint ? [hint, ...reveal] : reveal;
-      if (jp.starts_at !== null || jp.buttons === "bar")
+      const wait = jeopardyWait(jp);
+      if (wait === "revealing" || wait === "bar")
         return plan(slot(sendBtn("open_buttons", "Открыть кнопки", { type: "open_buttons" }, ["space"], "main")), withHint, true);
       // everyone is out at this stage: the host shows the next hint (or the answer)
-      const mainHint = jp.buttons === "closed" ? nextHint("main") : null;
+      const mainHint = wait === "stage_over" ? nextHint("main") : null;
       if (mainHint) return plan(slot(mainHint), reveal, true);
       return plan(placeholder("Ждём нажатия…"), withHint, true);
     }

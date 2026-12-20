@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AdminView, JeopardyState, RoundKind, TimerStatus } from "../src/lib/types.ts";
-import { columnPlan, menuItems, planKey, roundProgress, stageTitle, stepConfirm } from "../src/admin/console/step.ts";
+import { columnPlan, jeopardyWait, menuItems, planKey, roundProgress, stageTitle, stepConfirm } from "../src/admin/console/step.ts";
 import type { ColumnButton } from "../src/admin/console/step.ts";
 
 const TITLES = ["Разминка", "Литература", "Финал"];
@@ -387,4 +387,11 @@ test("jeopardy question: no next hint on the last stage or while a team answers"
   };
   assert.ok(!keys(withStages(jView("question", [1], 0, { question_id: 1, buttons: "open", stage: 1 }), 50)).some((k) => k.startsWith("next_stage")));
   assert.ok(!keys(withStages(jView("question", [1], 0, { question_id: 1, buttons: "locked", answering_team_id: "b" }), 50)).some((k) => k.startsWith("next_stage")));
+});
+
+test("jeopardyWait: revealing, bar, open buttons, everyone out at this stage", () => {
+  assert.equal(jeopardyWait({ starts_at: 100, buttons: "closed" }), "revealing");
+  assert.equal(jeopardyWait({ starts_at: null, buttons: "bar" }), "bar");
+  assert.equal(jeopardyWait({ starts_at: null, buttons: "open" }), "open");
+  assert.equal(jeopardyWait({ starts_at: null, buttons: "closed" }), "stage_over");
 });

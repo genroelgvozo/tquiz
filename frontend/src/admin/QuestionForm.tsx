@@ -14,7 +14,7 @@ import {
   Textarea,
   TextInput,
 } from "@mantine/core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { uploadMedia } from "../lib/api";
 import { nextStageValue } from "../lib/stages";
 import type { MediaRef, QuestionData, RoundData, StageData } from "../lib/types";
@@ -62,13 +62,20 @@ export default function QuestionForm({
   const [uploading, setUploading] = useState(false);
   const [uploadingStage, setUploadingStage] = useState<number | null>(null);
 
-  // stages are saved as a whole list, like the options
-  const saveStages = (stages: StageData[]) =>
-    patch({
-      stages: stages.map((s) => ({ media_filename: s.media?.filename ?? null, media_kind: s.media?.kind ?? null, value: s.value })),
+  // stages are edited locally and saved as a whole list, like the options. Every change starts from the
+  // latest local list (the ref), so a price typed just before «+ подсказка» or an upload that finishes
+  // seconds later never overwrites what the host did in between.
+  const [stages, setStages] = useState<StageData[]>(question.stages);
+  const latestStages = useRef(stages);
+  const saveStages = (next: StageData[]) => {
+    latestStages.current = next;
+    setStages(next);
+    return patch({
+      stages: next.map((s) => ({ media_filename: s.media?.filename ?? null, media_kind: s.media?.kind ?? null, value: s.value })),
     });
+  };
   const changeStage = (i: number, change: Partial<StageData>) =>
-    saveStages(question.stages.map((s, j) => (j === i ? { ...s, ...change } : s)));
+    saveStages(latestStages.current.map((s, j) => (j === i ? { ...s, ...change } : s)));
 
   const onStageUpload = async (i: number, file: File | null) => {
     if (!file) return;
@@ -188,9 +195,9 @@ export default function QuestionForm({
         <Box>
           <SectionLabel>Подсказки</SectionLabel>
           <Stack gap="sm">
-            {question.stages.map((stage, i) => (
+            {stages.map((stage, i) => (
               // the count is in the key: after a removal the rows remount with fresh prices
-              <Stack key={`${question.stages.length}-${i}`} gap="xs">
+              <Stack key={`${stages.length}-${i}`} gap="xs">
                 <Group gap="xs" align="end">
                   <NumberInput
                     label={`Подсказка ${i + 2}, стоимость`}
@@ -213,7 +220,7 @@ export default function QuestionForm({
                     color="gray"
                     size="input-sm"
                     title="Убрать подсказку"
-                    onClick={() => saveStages(question.stages.filter((_, j) => j !== i))}
+                    onClick={() => saveStages(latestStages.current.filter((_, j) => j !== i))}
                   >
                     ✕
                   </ActionIcon>
@@ -221,12 +228,16 @@ export default function QuestionForm({
                 {stage.media && <MediaThumb media={stage.media} />}
               </Stack>
             ))}
-            {question.stages.length < MAX_STAGES && (
+            {stages.length < MAX_STAGES && (
               <Box>
                 <Button
                   size="compact-sm"
                   variant="default"
-                  onClick={() => saveStages([...question.stages, { media: null, value: nextStageValue(question) }])}
+                  onClick={() => {
+                    const current = latestStages.current;
+                    if (current.length >= MAX_STAGES) return; // a second click before the re-render
+                    saveStages([...current, { media: null, value: nextStageValue({ value: question.value, stages: current }) }]);
+                  }}
                 >
                   + подсказка
                 </Button>

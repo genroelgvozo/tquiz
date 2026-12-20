@@ -5,6 +5,7 @@ import { stageLabel, stageMedia } from "../../lib/stages";
 import { typedChars } from "../../lib/typing";
 import type { QuestionData, TypingView } from "../../lib/types";
 import { AudioControls, MediaPreview, PrintingQuestionBox, QuestionBox } from "./common";
+import { jeopardyWait } from "./step";
 import type { PanelProps } from "./types";
 
 /** The open «Своя игра» question: text, answer, media and one line of what is going on. No action buttons: they live in the column. */
@@ -53,8 +54,9 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
           )}
         </>
       );
-    } else if (j.starts_at !== null) status = "Вопрос раскрывается на экране…";
-    else if (j.buttons === "bar") status = "Полоска идёт…";
+    } else if (jeopardyWait(j) === "revealing") status = "Вопрос раскрывается на экране…";
+    else if (jeopardyWait(j) === "bar") status = "Полоска идёт…";
+    else if (jeopardyWait(j) === "stage_over") status = "Ошиблись все: покажи следующую подсказку или ответ";
     else
       status = (
         <>
