@@ -2,12 +2,15 @@
 import type { QuestionData, RoundData } from "../lib/types";
 
 /** Reasons the question is not filled in yet; empty when it is ready to play. */
-export function missingParts(q: Pick<QuestionData, "text" | "answer" | "media" | "options" | "correct_option">): string[] {
+export function missingParts(
+  q: Pick<QuestionData, "text" | "answer" | "media" | "options" | "correct_option" | "bonus" | "bonus_answer">,
+): string[] {
   const reasons: string[] = [];
   if (!q.text.trim() && !q.media) reasons.push("нет текста");
   if (q.options.length > 0) {
     if (q.correct_option === null) reasons.push("не отмечен верный вариант");
   } else if (!q.answer.trim()) reasons.push("нет ответа");
+  if (q.bonus > 0 && !q.bonus_answer.trim()) reasons.push("нет доп. ответа");
   return reasons;
 }
 

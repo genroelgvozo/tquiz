@@ -4,7 +4,7 @@ import { PhaseTimerBar } from "../../components/PhaseTimerBar";
 import { useServerClock } from "../../lib/clock";
 import { runColumn } from "./actions";
 import AnswerCards from "./AnswerCards";
-import { uncheckedCount } from "./check";
+import { uncheckedCount, withBonus } from "./check";
 import CheckDrawer from "./CheckDrawer";
 import { AudioControls, MediaPreview, QuestionBox } from "./common";
 import type { PanelProps } from "./types";
@@ -46,7 +46,7 @@ export default function FreeQuestionView({ view, send }: PanelProps) {
         </ActionIcon>
       </Group>
 
-      <QuestionBox text={q.text} answer={q.answer || "—"}>
+      <QuestionBox text={q.text} answer={withBonus(q.answer || "—", q)}>
         {q.options.length > 0 && (
           <List type="ordered" listStyleType="upper-alpha" size="md" mt="xs" style={{ whiteSpace: "normal" }}>
             {q.options.map((o, i) => (

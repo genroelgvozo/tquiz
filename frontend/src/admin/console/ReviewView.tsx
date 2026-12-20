@@ -1,7 +1,7 @@
 import { ActionIcon, Anchor, Badge, Group, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import AnswerCards from "./AnswerCards";
-import { answerLabel, uncheckedCount } from "./check";
+import { answerLabel, uncheckedCount, withBonus } from "./check";
 import CheckDrawer from "./CheckDrawer";
 import { AudioControls, MediaPreview, QuestionBox } from "./common";
 import type { PanelProps } from "./types";
@@ -45,7 +45,7 @@ export default function ReviewView({ view, send }: PanelProps) {
         </Badge>
       </Group>
 
-      <QuestionBox text={q.text} answer={reference} />
+      <QuestionBox text={q.text} answer={withBonus(reference, q)} />
       <MediaPreview media={q.media} />
       {q.media?.kind === "audio" && <AudioControls send={send} />}
 

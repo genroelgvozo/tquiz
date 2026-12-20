@@ -39,6 +39,8 @@ class QuestionData(BaseModel):
     value: int = 0
     is_secret: bool = False
     nominal: int = 1
+    bonus: int = 0
+    bonus_answer: str = ""
     options: list[str] = []
     correct_option: int | None = None
     discuss_seconds: int | None = None
@@ -108,6 +110,8 @@ def _question_data(q: Question) -> QuestionData:
         value=q.value,
         is_secret=q.is_secret,
         nominal=q.nominal,
+        bonus=q.bonus,
+        bonus_answer=q.bonus_answer,
         options=list(q.options or []),
         correct_option=q.correct_option,
         discuss_seconds=q.discuss_seconds,

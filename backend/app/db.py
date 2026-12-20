@@ -42,6 +42,10 @@ def _add_missing_columns(engine: Engine) -> None:
             ("type_speed", "INTEGER NOT NULL DEFAULT 15"),
             ("answer_each", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
+        "question": [
+            ("bonus", "INTEGER NOT NULL DEFAULT 0"),
+            ("bonus_answer", "VARCHAR NOT NULL DEFAULT ''"),
+        ],
     }
     with engine.begin() as conn:
         for table, columns in wanted.items():

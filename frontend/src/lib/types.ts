@@ -27,6 +27,9 @@ export interface QuestionData {
   value: number;
   is_secret: boolean;
   nominal: number;
+  /** Extra points for the additional answer of a free-input question, 0: no bonus. */
+  bonus: number;
+  bonus_answer: string;
   options: string[];
   correct_option: number | null;
   discuss_seconds: number | null;
@@ -124,6 +127,7 @@ export interface Timer {
 export interface Answer {
   text: string;
   option: number | null;
+  extra: string;
   stake: boolean;
 }
 
@@ -134,6 +138,7 @@ export interface FreeState {
   answers: Record<string, Record<string, Answer>>;
   review_index: number;
   marks: Record<string, Record<string, boolean | null>>;
+  bonus_marks: Record<string, Record<string, boolean | null>>;
   opened: number[];
   revealed: number[];
   answer_shown: boolean;
@@ -201,6 +206,7 @@ export interface ScreenQuestion {
   options: string[];
   answer: string | null;
   highlight_option: number | null;
+  bonus_answer: string | null;
 }
 
 export interface BoardCell {
@@ -293,6 +299,7 @@ export interface TeamFree {
   number: number;
   total: number;
   options: string[];
+  extra_field: boolean;
   stakes: boolean;
   input_open: boolean;
   answer: Answer;
@@ -387,9 +394,18 @@ export type AdminCommand =
   | { type: "review_goto"; index: number }
   | { type: "review_show_answer" }
   | { type: "show_answer" }
-  | { type: "mark"; question_id: number; team_id: string; correct: boolean | null; text: string; option: number | null };
+  | {
+      type: "mark";
+      question_id: number;
+      team_id: string;
+      correct: boolean | null;
+      part: "main" | "bonus";
+      text: string;
+      option: number | null;
+      extra: string;
+    };
 
 export type TeamCommand =
   | { type: "join"; name: string }
   | { type: "buzz" }
-  | { type: "answer"; question_id: number; text: string; option: number | null; stake: boolean };
+  | { type: "answer"; question_id: number; text: string; option: number | null; extra: string; stake: boolean };

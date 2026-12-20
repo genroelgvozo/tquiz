@@ -21,7 +21,7 @@ def scripted_states():
             ),
             free_round(
                 2,
-                [q(3, answer=SECRET_ANS, media=IMG), q(4, answer=SECRET_ANS, options=["x", "y"], correct_option=1)],
+                [q(3, answer=SECRET_ANS, media=IMG), q(4, answer=SECRET_ANS, options=["x", "y"], correct_option=1, bonus=1, bonus_answer=SECRET_ANS)],
                 stakes=True,
             ),
         ]
@@ -63,7 +63,10 @@ def answer_each_states():
         [
             free_round(
                 1,
-                [q(5, answer=SECRET_ANS, options=["x", "y"], correct_option=1, media=IMG), q(6, answer=SECRET_ANS)],
+                [
+                    q(5, answer=SECRET_ANS, options=["x", "y"], correct_option=1, media=IMG, bonus=1, bonus_answer=SECRET_ANS),
+                    q(6, answer=SECRET_ANS, bonus=1, bonus_answer=SECRET_ANS),
+                ],
                 answer_each=True,
             )
         ]
@@ -363,3 +366,20 @@ def test_answer_each_never_reaches_teams():
             assert SECRET_ANS not in s and "correct_option" not in s and "/media/" not in s
             if v.free and g.current_round().questions[g.state.free.index].id in g.state.free.revealed:
                 assert v.free.input_open is False, step
+
+
+def test_bonus_answer_hidden_until_shown():
+    g = new_game(make_quiz([free_round(1, [q(1, options=["x", "y"], correct_option=0, bonus=1, bonus_answer=SECRET_ANS)])]))
+    a = g.join("А").team_id
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    g.apply_team(a, SubmitAnswer(option=0, extra="моё"))
+    tv = team_view(g, a)
+    assert tv.free.extra_field is True and tv.free.answer.extra == "моё"
+    assert SECRET_ANS not in tv.model_dump_json()
+    assert SECRET_ANS not in screen_view(g, "u").model_dump_json()
+    g.apply_admin(StartReview())
+    assert screen_view(g, "u").free.question.bonus_answer is None
+    g.apply_admin(ReviewShowAnswer())
+    assert screen_view(g, "u").free.question.bonus_answer == SECRET_ANS
+    assert SECRET_ANS not in team_view(g, a).model_dump_json()

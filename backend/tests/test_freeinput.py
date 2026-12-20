@@ -5,6 +5,7 @@ import pytest
 from app.game import freeinput
 from app.game.commands import *  # noqa: F403
 from app.game.engine import GameError
+from app.game.state import FreeState
 from app.game.text import normalize_answer
 from app.quizdata import media_ref
 from tests.factories import FakeClock, free_round, make_quiz, new_game, q, round_score
@@ -275,3 +276,87 @@ def test_no_review_in_answer_each_round():
     g, *_ = setup(answer_each=True)
     with pytest.raises(GameError, match="ответы показывают после каждого вопроса"):
         g.apply_admin(StartReview())
+
+
+OPT_BONUS = dict(options=["А", "Б"], correct_option=0, bonus=1, bonus_answer="1837")
+
+
+def test_options_bonus_auto_marks_extra():
+    g, clock, a, b, c = setup(questions=[q(1, **OPT_BONUS)])
+    g.apply_team(a, SubmitAnswer(option=0, extra="1837"))
+    g.apply_team(b, SubmitAnswer(option=1, extra="1840"))
+    g.apply_team(c, SubmitAnswer(option=0))
+    assert g.state.free.marks["1"] == {a: True, b: False, c: True}
+    assert g.state.free.bonus_marks["1"] == {a: True, b: None, c: False}
+
+
+def test_extra_without_option_is_accepted():
+    g, clock, a, *_ = setup(questions=[q(1, **OPT_BONUS)])
+    g.apply_team(a, SubmitAnswer(extra="1837"))
+    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (False, True)
+
+
+def test_option_still_required_without_extra_field():
+    g, clock, a, *_ = setup(questions=[q(1, options=["А", "Б"], correct_option=0)])
+    with pytest.raises(GameError, match="вариант"):
+        g.apply_team(a, SubmitAnswer(extra="1837"))
+
+
+def test_extra_dropped_without_extra_field():
+    g, clock, a, *_ = setup(questions=[q(1, options=["А", "Б"], correct_option=0), q(2, answer="x", bonus=1)])
+    g.apply_team(a, SubmitAnswer(option=0, extra="лишнее"))
+    g.apply_admin(OpenQuestion(index=1))
+    g.apply_team(a, SubmitAnswer(text="x", extra="лишнее"))
+    assert g.state.free.answers["1"][a].extra == "" and g.state.free.answers["2"][a].extra == ""
+
+
+def test_text_bonus_defaults_to_wrong_and_any_edit_resets_both():
+    g, clock, a, *_ = setup(questions=[q(1, answer="Пушкин", bonus=1, bonus_answer="1837")])
+    g.apply_team(a, SubmitAnswer(text="Пушкин 1837"))
+    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (None, False)
+    g.apply_admin(Mark(question_id=1, team_id=a, correct=True, text="Пушкин 1837"))
+    g.apply_admin(Mark(question_id=1, team_id=a, correct=True, part="bonus", text="Пушкин 1837"))
+    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (True, True)
+    g.apply_team(a, SubmitAnswer(text="Пушкин, 1837"))
+    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (None, False)
+
+
+def test_option_change_resets_main_only_and_extra_change_resets_bonus_only():
+    g, clock, a, *_ = setup(questions=[q(1, **OPT_BONUS)])
+    g.apply_team(a, SubmitAnswer(option=1, extra="год 1837"))
+    g.apply_admin(Mark(question_id=1, team_id=a, correct=True, option=1, extra="год 1837"))
+    g.apply_team(a, SubmitAnswer(option=1, extra="1840"))
+    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (True, None)
+    g.apply_admin(Mark(question_id=1, team_id=a, correct=False, option=1, extra="1840"))
+    g.apply_admin(Mark(question_id=1, team_id=a, correct=False, part="bonus", option=1, extra="1840"))
+    g.apply_team(a, SubmitAnswer(option=0, extra="1840"))
+    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (True, False)
+
+
+def test_mark_rejected_when_extra_changed():
+    g, clock, a, *_ = setup(questions=[q(1, **OPT_BONUS)])
+    g.apply_team(a, SubmitAnswer(option=0, extra="18"))
+    g.apply_team(a, SubmitAnswer(option=0, extra="1837"))
+    with pytest.raises(GameError, match="изменился"):
+        g.apply_admin(Mark(question_id=1, team_id=a, correct=True, part="bonus", option=0, extra="18"))
+
+
+def test_bonus_mark_rejected_without_bonus():
+    g, clock, a, *_ = setup(questions=[q(1, answer="x")])
+    g.apply_team(a, SubmitAnswer(text="x"))
+    with pytest.raises(GameError, match="бонус"):
+        g.apply_admin(Mark(question_id=1, team_id=a, correct=True, part="bonus", text="x"))
+
+
+def test_bonus_points_independent_of_main_and_stake():
+    g, clock, a, b, c = setup(stakes=True, questions=[q(1, nominal=2, **OPT_BONUS)])
+    g.apply_team(a, SubmitAnswer(option=1, extra="1837", stake=True))
+    g.apply_team(b, SubmitAnswer(option=0, extra="1837", stake=True))
+    assert freeinput.round_points(g) == {a: -2 + 1, b: 4 + 1, c: 0}
+
+
+def test_old_saved_free_state_loads_without_bonus_fields():
+    state = FreeState.model_validate(
+        {"timer": {"total_seconds": 10, "input_seconds": 5}, "answers": {"1": {"a": {"text": "x"}}}, "marks": {"1": {"a": None}}}
+    )
+    assert state.bonus_marks == {} and state.answers["1"]["a"].extra == ""

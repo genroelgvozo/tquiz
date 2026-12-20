@@ -161,9 +161,11 @@ class Mark(_Cmd):
     question_id: int
     team_id: str
     correct: bool | None
+    part: Literal["main", "bonus"] = "main"
     # the answer the host was looking at when marking
     text: str = ""
     option: int | None = None
+    extra: str = ""
 
 
 # ---------- team ----------
@@ -183,6 +185,7 @@ class SubmitAnswer(_Cmd):
     question_id: int | None = None  # the question the phone was showing; mismatch is rejected
     text: str = ""
     option: int | None = None
+    extra: str = ""
     stake: bool = False
 
 
