@@ -318,7 +318,7 @@ def test_text_bonus_defaults_to_wrong_and_any_edit_resets_both():
     g.apply_admin(Mark(question_id=1, team_id=a, correct=True, part="bonus", text="Пушкин 1837"))
     assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (True, True)
     g.apply_team(a, SubmitAnswer(text="Пушкин, 1837"))
-    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (None, False)
+    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (None, None)
 
 
 def test_option_change_resets_main_only_and_extra_change_resets_bonus_only():
@@ -360,3 +360,13 @@ def test_old_saved_free_state_loads_without_bonus_fields():
         {"timer": {"total_seconds": 10, "input_seconds": 5}, "answers": {"1": {"a": {"text": "x"}}}, "marks": {"1": {"a": None}}}
     )
     assert state.bonus_marks == {} and state.answers["1"]["a"].extra == ""
+
+
+def test_text_edit_turns_a_given_bonus_into_unchecked():
+    g, clock, a, b, c = setup(questions=[q(1, answer="Пушкин", bonus=1, bonus_answer="1837")])
+    g.apply_team(a, SubmitAnswer(text="Пушкин 1837"))
+    g.apply_team(b, SubmitAnswer(text="Пушкин"))
+    g.apply_admin(Mark(question_id=1, team_id=a, correct=True, part="bonus", text="Пушкин 1837"))
+    g.apply_team(a, SubmitAnswer(text="Пушкин, 1837"))
+    g.apply_team(b, SubmitAnswer(text="Пушкин!"))
+    assert g.state.free.bonus_marks["1"] == {a: None, b: False}
