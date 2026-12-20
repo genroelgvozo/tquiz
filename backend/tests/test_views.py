@@ -2,7 +2,7 @@ from app.game import scoring
 from app.game.commands import *  # noqa: F403
 from app.game.constants import REVEAL_SECONDS
 from app.game.views import TypingView, admin_view, screen_view, team_view
-from app.quizdata import Theme, media_ref
+from app.quizdata import StageData, Theme, media_ref
 from tests.factories import FakeClock, free_round, jeopardy_round, make_quiz, new_game, q, reveal
 
 SECRET_ANS = "СекретныйОтвет"
@@ -383,3 +383,28 @@ def test_bonus_answer_hidden_until_shown():
     g.apply_admin(ReviewShowAnswer())
     assert screen_view(g, "u").free.question.bonus_answer == SECRET_ANS
     assert SECRET_ANS not in team_view(g, a).model_dump_json()
+
+
+def test_screen_and_phone_show_the_current_stage():
+    clock = FakeClock()
+    img2 = media_ref("d" * 32 + ".png", "image")
+    question = q(1, value=300, media=IMG, stages=[StageData(media=img2, value=200), StageData(value=100)])
+    g = new_game(make_quiz([jeopardy_round(1, [("Кино", [question])], buzzer_mode="instant", typewriter=True)]), clock=clock)
+    a = g.join("А").team_id
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    assert {IMG.url, img2.url} <= set(screen_view(g, "u").preload)
+    g.apply_admin(OpenCell(question_id=1))
+    reveal(g, clock)
+    sv = screen_view(g, "u")
+    assert sv.jeopardy.question.title == "Кино · 300 · подсказка 1 из 3" and sv.jeopardy.typing is not None
+    g.apply_admin(NextStage())
+    reveal(g, clock)
+    sv = screen_view(g, "u")
+    assert sv.jeopardy.question.title == "Кино · 200 · подсказка 2 из 3"
+    assert sv.jeopardy.question.media.url == img2.url and sv.jeopardy.question.answer is None
+    assert sv.jeopardy.typing is None
+    assert team_view(g, a).jeopardy.label == "Кино · 200 · подсказка 2 из 3"
+    g.apply_admin(Reveal())
+    sv = screen_view(g, "u")
+    assert sv.jeopardy.question.media.url == img2.url and sv.jeopardy.question.answer == question.answer
