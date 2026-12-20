@@ -18,6 +18,12 @@ export interface Theme {
   second: string;
 }
 
+/** A hint stage of a «Своя игра» question: its own media and price. */
+export interface StageData {
+  media: MediaRef | null;
+  value: number;
+}
+
 export interface QuestionData {
   id: number;
   position: number;
@@ -34,6 +40,8 @@ export interface QuestionData {
   correct_option: number | null;
   discuss_seconds: number | null;
   input_seconds: number | null;
+  /** Hint stages 2–3 of a plain «Своя игра» question; stage 1 is the question itself. */
+  stages: StageData[];
 }
 
 export interface CategoryData {
@@ -102,6 +110,8 @@ export interface Buzz {
 export interface JeopardyState {
   phase: JeopardyPhase;
   played: number[];
+  /** Hint stage of the open question, 0: the question itself. */
+  stage: number;
   chooser_team_id: string | null;
   question_id: number | null;
   secret_recipient_id: string | null;
@@ -384,6 +394,7 @@ export type AdminCommand =
   | { type: "judge"; correct: boolean }
   | { type: "reveal" }
   | { type: "to_board" }
+  | { type: "next_stage" }
   | { type: "open_question"; index: number }
   | { type: "timer_start" }
   | { type: "timer_pause" }

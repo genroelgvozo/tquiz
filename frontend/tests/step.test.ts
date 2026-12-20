@@ -8,7 +8,7 @@ const TITLES = ["Разминка", "Литература", "Финал"];
 
 function round(kind: RoundKind, i: number, answerEach = false) {
   if (kind === "jeopardy") {
-    const qs = (base: number) => [1, 2, 3].map((n) => ({ id: base + n, value: n * 100 }));
+    const qs = (base: number) => [1, 2, 3].map((n) => ({ id: base + n, value: n * 100, is_secret: false, stages: [] as unknown[] }));
     return { kind, title: TITLES[i], minus_on_wrong: true, categories: [{ questions: qs(i * 10) }, { questions: qs(i * 10 + 3) }], questions: [] };
   }
   return { kind, title: TITLES[i], answer_each: answerEach, categories: [], questions: [1, 2, 3].map((n) => ({ id: i * 10 + n })) };
@@ -47,7 +47,7 @@ function view(o: Opts): AdminView {
         { id: "c", name: "Совы" },
       ],
       jeopardy: o.jeopardy
-        ? { phase: "board", played: [], chooser_team_id: "a", question_id: null, answering_team_id: null, excluded: [], starts_at: null, buttons: "closed", ...o.jeopardy }
+        ? { phase: "board", played: [], chooser_team_id: "a", question_id: null, answering_team_id: null, excluded: [], starts_at: null, buttons: "closed", stage: 0, ...o.jeopardy }
         : null,
       free: f
         ? {
@@ -350,4 +350,41 @@ test("answer each: menu has the plain next round, no review", () => {
   const finish = { action: "finish_game", label: "Завершить игру" };
   assert.deepEqual(menuItems(fView({ answerEach: true, index: 0 })), [next, finish]);
   assert.deepEqual(menuItems(fView({ answerEach: true, index: 2, timer: "finished", revealed: [13] })), [finish]);
+});
+
+/** Question 1 of the first round gets hint stages with these prices. */
+function withStages(v: AdminView, ...values: number[]): AdminView {
+  v.quiz.rounds[0].categories[0].questions[0].stages = values.map((value) => ({ media: null, value }));
+  return v;
+}
+const nextHint = (value: number, stage = 0, tone: ColumnButton["tone"] = "default") =>
+  btn(`next_stage:${stage}`, `Следующая подсказка · ${value}`, send({ type: "next_stage" }), [], tone);
+
+test("jeopardy question: judge shows the price of the current stage", () => {
+  const v = withStages(jView("question", [1], 0, { question_id: 1, buttons: "locked", answering_team_id: "b", stage: 1 }), 50);
+  const plan = columnPlan(v);
+  assert.equal(plan.main.kind === "judge" && plan.main.ok.label, "✓ Верно +50");
+  assert.equal(plan.main.kind === "judge" && plan.main.no.label, "✗ Неверно \u221250");
+});
+
+test("jeopardy question: next hint is a secondary button while waiting for a buzz", () => {
+  const plan = columnPlan(withStages(jView("question", [1], 0, { question_id: 1, buttons: "open" }), 50));
+  assert.deepEqual(plan.main, { kind: "placeholder", text: "Ждём нажатия…" });
+  assert.deepEqual(plan.secondary[0], nextHint(50));
+  assert.equal(plan.secondary[1].key, "reveal");
+});
+
+test("jeopardy question: next hint is the main button when everyone is out", () => {
+  const plan = columnPlan(withStages(jView("question", [1], 0, { question_id: 1, buttons: "closed", excluded: ["a", "b", "c"] }), 50, 25));
+  assert.deepEqual(plan.main, { kind: "button", button: nextHint(50, 0, "main") });
+  assert.deepEqual(plan.secondary.map((b) => b.key), ["reveal"]);
+});
+
+test("jeopardy question: no next hint on the last stage or while a team answers", () => {
+  const keys = (v: AdminView) => {
+    const plan = columnPlan(v);
+    return [...(plan.main.kind === "button" ? [plan.main.button.key] : []), ...plan.secondary.map((b) => b.key)];
+  };
+  assert.ok(!keys(withStages(jView("question", [1], 0, { question_id: 1, buttons: "open", stage: 1 }), 50)).some((k) => k.startsWith("next_stage")));
+  assert.ok(!keys(withStages(jView("question", [1], 0, { question_id: 1, buttons: "locked", answering_team_id: "b" }), 50)).some((k) => k.startsWith("next_stage")));
 });

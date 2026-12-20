@@ -1,7 +1,8 @@
 // Pure rules for the console: what the right action column shows (the main button, its keys,
 // the secondary buttons), the "⋯" menu and the step confirmations.
 // No React or Mantine here: tests run these with node:test.
-import type { AdminCommand, AdminView, RoundData } from "../../lib/types";
+import { stageCount, stageValue } from "../../lib/stages.ts";
+import type { AdminCommand, AdminView, QuestionData, RoundData } from "../../lib/types";
 import { ROUND_KINDS } from "../roundKinds.ts";
 import { uncheckedCount } from "./check.ts";
 
@@ -114,9 +115,9 @@ function nextOrFinish(view: AdminView): ColumnButton {
   return isLastRound(view) ? stepBtn("finish_game", "Завершить игру") : stepBtn("next_round", "След. тур →");
 }
 
-function questionValue(round: RoundData | undefined, id: number | null): number {
-  for (const c of round?.categories ?? []) for (const q of c.questions) if (q.id === id) return q.value;
-  return 0;
+function findQuestion(round: RoundData | undefined, id: number | null): QuestionData | undefined {
+  for (const c of round?.categories ?? []) for (const q of c.questions) if (q.id === id) return q;
+  return undefined;
 }
 
 function jeopardyPlan(view: AdminView): ColumnPlan {
@@ -124,6 +125,12 @@ function jeopardyPlan(view: AdminView): ColumnPlan {
   const round = currentRound(view);
   if (!jp) return plan(placeholder("Выберите вопрос в сетке"));
   const reveal = [sendBtn("reveal", "Показать ответ", { type: "reveal" }, [], "default")];
+  const question = findQuestion(round, jp.question_id);
+  // mouse only: it lowers the price of the question, a stray Space must not
+  const nextHint = (tone: ColumnButton["tone"]): ColumnButton | null =>
+    question && jp.stage + 1 < stageCount(question)
+      ? sendBtn(`next_stage:${jp.stage}`, `Следующая подсказка · ${stageValue(question, jp.stage + 1)}`, { type: "next_stage" }, [], tone)
+      : null;
   switch (jp.phase) {
     case "board":
       return roundProgress(view).unfinished ? plan(placeholder("Выберите вопрос в сетке")) : plan(slot(nextOrFinish(view)));
@@ -137,7 +144,7 @@ function jeopardyPlan(view: AdminView): ColumnPlan {
     }
     case "question": {
       if (jp.answering_team_id) {
-        const value = questionValue(round, jp.question_id);
+        const value = question ? stageValue(question, jp.stage) : 0;
         const minus = round?.minus_on_wrong ? `${MINUS}${value}` : "";
         // the team is in the key: judge(A) → judge(B) for the same value changes planKey and re-arms the guard
         const team = jp.answering_team_id;
@@ -145,9 +152,14 @@ function jeopardyPlan(view: AdminView): ColumnPlan {
         const no = sendBtn(`judge_no:${team}`, `✗ Неверно${minus ? " " + minus : ""}`, { type: "judge", correct: false }, ["minus"], "no");
         return plan({ kind: "judge", ok, no }, reveal, true);
       }
+      const hint = nextHint("default");
+      const withHint = hint ? [hint, ...reveal] : reveal;
       if (jp.starts_at !== null || jp.buttons === "bar")
-        return plan(slot(sendBtn("open_buttons", "Открыть кнопки", { type: "open_buttons" }, ["space"], "main")), reveal, true);
-      return plan(placeholder("Ждём нажатия…"), reveal, true);
+        return plan(slot(sendBtn("open_buttons", "Открыть кнопки", { type: "open_buttons" }, ["space"], "main")), withHint, true);
+      // everyone is out at this stage: the host shows the next hint (or the answer)
+      const mainHint = jp.buttons === "closed" ? nextHint("main") : null;
+      if (mainHint) return plan(slot(mainHint), reveal, true);
+      return plan(placeholder("Ждём нажатия…"), withHint, true);
     }
   }
   return plan(placeholder("Выберите вопрос в сетке"));
