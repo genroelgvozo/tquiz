@@ -64,6 +64,8 @@ class Question(SQLModel, table=True):
     is_secret: bool = False
     # free input
     nominal: int = 1
+    bonus: int = 0  # extra points for the additional answer, 0: no bonus
+    bonus_answer: str = ""
     options: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     correct_option: int | None = None
     discuss_seconds: int | None = None

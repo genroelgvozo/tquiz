@@ -288,3 +288,37 @@ def test_old_db_gets_appearance_columns(tmp_path):
     assert con.execute("SELECT typewriter, type_speed FROM round").fetchone() == (0, 15)
     assert con.execute("SELECT answer_each FROM round").fetchone() == (0,)
     con.close()
+
+
+def test_question_bonus_saved_and_copied(admin_client):
+    qid = make_quiz(admin_client)
+    rnd = admin_client.post(f"/api/quizzes/{qid}/rounds", json={"title": "Т", "kind": "free"}).json()["quiz"]["rounds"][0]
+    q = admin_client.post(f"/api/rounds/{rnd['id']}/questions", json={}).json()["quiz"]["rounds"][0]["questions"][0]
+    assert (q["bonus"], q["bonus_answer"]) == (0, "")
+    assert admin_client.patch(f"/api/questions/{q['id']}", json={"bonus": -1}).status_code == 422
+    p = admin_client.patch(f"/api/questions/{q['id']}", json={"bonus": 2, "bonus_answer": "1837"}).json()
+    q = p["quiz"]["rounds"][0]["questions"][0]
+    assert (q["bonus"], q["bonus_answer"]) == (2, "1837")
+    p = admin_client.patch(f"/api/questions/{q['id']}", json={"bonus": None, "bonus_answer": None}).json()
+    q = p["quiz"]["rounds"][0]["questions"][0]
+    assert (q["bonus"], q["bonus_answer"]) == (2, "1837")
+    copied = admin_client.post(f"/api/quizzes/{qid}/copy").json()["quiz"]["rounds"][0]["questions"][0]
+    assert (copied["bonus"], copied["bonus_answer"]) == (2, "1837")
+
+
+def test_old_db_gets_bonus_columns(tmp_path):
+    engine = make_engine(tmp_path)
+    con = sqlite3.connect(tmp_path / "tquiz.db")
+    con.execute(
+        "CREATE TABLE question (id INTEGER PRIMARY KEY, round_id INTEGER NOT NULL, category_id INTEGER,"
+        " position INTEGER NOT NULL, text VARCHAR NOT NULL, answer VARCHAR NOT NULL, media_filename VARCHAR,"
+        " media_kind VARCHAR, value INTEGER NOT NULL, is_secret BOOLEAN NOT NULL, nominal INTEGER NOT NULL,"
+        " options JSON NOT NULL, correct_option INTEGER, discuss_seconds INTEGER, input_seconds INTEGER)"
+    )
+    con.execute("INSERT INTO question VALUES (1, 1, NULL, 0, 'В', 'О', NULL, NULL, 0, 0, 1, '[]', NULL, NULL, NULL)")
+    con.commit()
+    con.close()
+    init_db(engine)
+    con = sqlite3.connect(tmp_path / "tquiz.db")
+    assert con.execute("SELECT bonus, bonus_answer FROM question").fetchone() == (0, "")
+    con.close()
