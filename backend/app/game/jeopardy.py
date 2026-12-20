@@ -60,6 +60,16 @@ def _stop_question(j: JeopardyState) -> None:
     j.typing_since = None
 
 
+def _show_answer(game: "Game", j: JeopardyState) -> None:
+    """The question is over and its answer is on the screen. The answer's own media replaces the question's,
+    so it takes over the sound too; without it the question's sound is left as it is."""
+    j.phase = "answer"
+    _stop_question(j)
+    answer_media = current_question(game).answer_media
+    if answer_media is not None:
+        game.audio_for(answer_media)
+
+
 def _start_question(game: "Game", j: JeopardyState, at: float) -> None:
     """The reveal is over: open the buttons or start the bar, start printing and the question's audio."""
     rnd = game.current_round()
@@ -84,8 +94,7 @@ def _after_wrong(game: "Game", j: JeopardyState) -> None:
         _stop_question(j)
         j.bar_ends_at = None
     elif j.secret_recipient_id is not None or everyone_out:
-        j.phase = "answer"
-        _stop_question(j)
+        _show_answer(game, j)
     else:
         j.buttons = "open"
         j.bar_ends_at = None
@@ -236,8 +245,7 @@ def _judge(game: "Game", cmd: Judge) -> None:
     if cmd.correct:
         scoring.add_points(team, game.state.round_index, value)
         j.chooser_team_id = team.id
-        j.phase = "answer"
-        _stop_question(j)
+        _show_answer(game, j)
     else:
         if game.current_round().minus_on_wrong:
             scoring.add_points(team, game.state.round_index, -value)
@@ -272,8 +280,7 @@ def _reveal(game: "Game", cmd: Reveal) -> None:
     j = _j(game)
     if j.phase not in ("question", "secret"):
         raise GameError("Вопрос не открыт")
-    j.phase = "answer"
-    _stop_question(j)
+    _show_answer(game, j)
     j.answering_team_id = None
 
 

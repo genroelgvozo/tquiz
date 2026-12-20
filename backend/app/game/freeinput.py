@@ -131,11 +131,12 @@ def _open(game: "Game", index: int) -> None:
     question = rnd.questions[index]
     free.index = index
     free.timer = _timer_for(rnd, question)
-    if rnd.answer_each and question.id in free.revealed:
+    shown = rnd.answer_each and question.id in free.revealed
+    if shown:
         free.timer.status = "finished"  # its answer is on the screen: the question never reopens
     if question.id not in free.opened:
         free.opened.append(question.id)
-    game.audio_for(question.media)
+    game.audio_for(question.media_on_screen(0, shown))
     game.new_music_context()
 
 
@@ -236,9 +237,13 @@ def _start_review(game: "Game", cmd: StartReview) -> None:
 
 
 def _review_goto(game: "Game", cmd: ReviewGoto) -> None:
-    if _free(game).phase != "review":
+    free = _free(game)
+    if free.phase != "review":
         raise GameError("Разбор ещё не начат")
+    leaving_answer_media = free.answer_shown and review_question(game).answer_media is not None
     _enter_review(game, cmd.index)
+    if leaving_answer_media:
+        game.set_audio("stop")  # the answer's media leaves the screen and its sound goes with it
 
 
 def _review_show_answer(game: "Game", cmd: ReviewShowAnswer) -> None:
@@ -246,9 +251,11 @@ def _review_show_answer(game: "Game", cmd: ReviewShowAnswer) -> None:
     if free.phase != "review":
         raise GameError("Разбор ещё не начат")
     free.answer_shown = True
-    question_id = review_question(game).id
-    if question_id not in free.revealed:
-        free.revealed.append(question_id)
+    question = review_question(game)
+    if question.id not in free.revealed:
+        free.revealed.append(question.id)
+    if question.answer_media is not None:
+        game.audio_for(question.answer_media)
 
 
 def _show_answer(game: "Game", cmd: ShowAnswer) -> None:
@@ -259,10 +266,12 @@ def _show_answer(game: "Game", cmd: ShowAnswer) -> None:
         raise GameError("В этом туре ответы показывают на разборе")
     if free.timer.status != "finished":
         raise GameError("Сначала завершите таймер")
-    question_id = current_question(game).id
-    if question_id in free.revealed:
+    question = current_question(game)
+    if question.id in free.revealed:
         raise GameError("Ответ уже показан")
-    free.revealed.append(question_id)
+    free.revealed.append(question.id)
+    if question.answer_media is not None:
+        game.audio_for(question.answer_media)
 
 
 def _mark(game: "Game", cmd: Mark) -> None:

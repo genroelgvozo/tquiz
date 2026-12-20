@@ -43,6 +43,8 @@ class QuestionData(BaseModel):
     text: str = ""
     answer: str = ""
     media: MediaRef | None = None
+    # replaces the media of the question (or of its hint stage) on the screen once the answer is shown
+    answer_media: MediaRef | None = None
     value: int = 0
     is_secret: bool = False
     nominal: int = 1
@@ -63,6 +65,12 @@ class QuestionData(BaseModel):
 
     def media_at(self, stage: int) -> MediaRef | None:
         return self.media if stage == 0 else self.stages[stage - 1].media
+
+    def media_on_screen(self, stage: int, answer_shown: bool) -> MediaRef | None:
+        """The screen shows the answer's own media once the answer is shown, else the media of the stage."""
+        if answer_shown and self.answer_media is not None:
+            return self.answer_media
+        return self.media_at(stage)
 
 
 class CategoryData(BaseModel):
@@ -119,12 +127,16 @@ def _ref(filename: str | None, kind: MediaKind) -> MediaRef | None:
 
 def _question_data(q: Question) -> QuestionData:
     media = media_ref(q.media_filename, q.media_kind) if q.media_filename and q.media_kind else None
+    answer_media = (
+        media_ref(q.answer_media_filename, q.answer_media_kind) if q.answer_media_filename and q.answer_media_kind else None
+    )
     return QuestionData(
         id=q.id,
         position=q.position,
         text=q.text,
         answer=q.answer,
         media=media,
+        answer_media=answer_media,
         value=q.value,
         is_secret=q.is_secret,
         nominal=q.nominal,

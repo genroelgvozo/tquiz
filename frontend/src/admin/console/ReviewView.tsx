@@ -1,5 +1,6 @@
 import { ActionIcon, Anchor, Badge, Group, Stack, Text } from "@mantine/core";
 import { useState } from "react";
+import { mediaOnScreen } from "../../lib/stages";
 import AnswerCards from "./AnswerCards";
 import { answerLabel, uncheckedCount, withBonus } from "./check";
 import CheckDrawer from "./CheckDrawer";
@@ -25,6 +26,8 @@ export default function ReviewView({ view, send }: PanelProps) {
 
   if (!round || !free) return null;
   const q = round.questions[index];
+  // the same media as on the screen: with the answer shown, the answer's own one
+  const media = mediaOnScreen(q, 0, free.answer_shown);
   // the right answer as the host reads a team's: «B. вариант» for a choice, else the text
   const reference = answerLabel(q, { text: q.answer || "—", option: q.options.length > 0 ? q.correct_option : null });
 
@@ -46,8 +49,8 @@ export default function ReviewView({ view, send }: PanelProps) {
       </Group>
 
       <QuestionBox text={q.text} answer={withBonus(reference, q)} />
-      <MediaPreview media={q.media} />
-      {q.media?.kind === "audio" && <AudioControls send={send} />}
+      <MediaPreview media={media} />
+      {media?.kind === "audio" && <AudioControls send={send} />}
 
       <AnswerCards view={view} send={send} questionIndex={index} />
       <Anchor component="button" type="button" size="sm" ta="left" onClick={() => setCheckOpen(true)}>

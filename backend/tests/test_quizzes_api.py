@@ -367,3 +367,38 @@ def test_old_db_gets_stages_column(tmp_path):
     con = sqlite3.connect(tmp_path / "tquiz.db")
     assert json.loads(con.execute("SELECT stages FROM question").fetchone()[0]) == []
     con.close()
+
+
+def test_question_answer_media_saved_cleared_and_copied(admin_client):
+    qid = make_quiz(admin_client)
+    rnd = admin_client.post(f"/api/quizzes/{qid}/rounds", json={"title": "Т", "kind": "free"}).json()["quiz"]["rounds"][0]
+    q = admin_client.post(f"/api/rounds/{rnd['id']}/questions", json={}).json()["quiz"]["rounds"][0]["questions"][0]
+    assert q["answer_media"] is None
+    url = f"/api/questions/{q['id']}"
+    assert admin_client.patch(url, json={"answer_media_filename": "a" * 32 + ".png"}).status_code == 422
+    p = admin_client.patch(url, json={"answer_media_filename": "a" * 32 + ".png", "answer_media_kind": "image"}).json()
+    q = p["quiz"]["rounds"][0]["questions"][0]
+    assert q["answer_media"] == {"filename": "a" * 32 + ".png", "kind": "image", "url": f"/media/{'a' * 32}.png"}
+    assert q["media"] is None
+    copied = admin_client.post(f"/api/quizzes/{qid}/copy").json()["quiz"]["rounds"][0]["questions"][0]
+    assert copied["answer_media"]["kind"] == "image"
+    p = admin_client.patch(url, json={"answer_media_filename": None, "answer_media_kind": None}).json()
+    assert p["quiz"]["rounds"][0]["questions"][0]["answer_media"] is None
+
+
+def test_old_db_gets_answer_media_columns(tmp_path):
+    engine = make_engine(tmp_path)
+    con = sqlite3.connect(tmp_path / "tquiz.db")
+    con.execute(
+        "CREATE TABLE question (id INTEGER PRIMARY KEY, round_id INTEGER NOT NULL, category_id INTEGER,"
+        " position INTEGER NOT NULL, text VARCHAR NOT NULL, answer VARCHAR NOT NULL, media_filename VARCHAR,"
+        " media_kind VARCHAR, value INTEGER NOT NULL, is_secret BOOLEAN NOT NULL, nominal INTEGER NOT NULL,"
+        " options JSON NOT NULL, correct_option INTEGER, discuss_seconds INTEGER, input_seconds INTEGER)"
+    )
+    con.execute("INSERT INTO question VALUES (1, 1, NULL, 0, 'В', 'О', NULL, NULL, 0, 0, 1, '[]', NULL, NULL, NULL)")
+    con.commit()
+    con.close()
+    init_db(engine)
+    con = sqlite3.connect(tmp_path / "tquiz.db")
+    assert con.execute("SELECT answer_media_filename, answer_media_kind FROM question").fetchone() == (None, None)
+    con.close()

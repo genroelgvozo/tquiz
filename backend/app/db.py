@@ -46,6 +46,8 @@ def _add_missing_columns(engine: Engine) -> None:
             ("bonus", "INTEGER NOT NULL DEFAULT 0"),
             ("bonus_answer", "VARCHAR NOT NULL DEFAULT ''"),
             ("stages", "JSON NOT NULL DEFAULT '[]'"),
+            ("answer_media_filename", "VARCHAR"),
+            ("answer_media_kind", "VARCHAR"),
         ],
     }
     with engine.begin() as conn:

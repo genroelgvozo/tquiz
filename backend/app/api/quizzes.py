@@ -79,6 +79,8 @@ class QuestionUpdate(BaseModel):
     answer: str | None = None
     media_filename: str | None = None
     media_kind: Literal["image", "audio"] | None = None
+    answer_media_filename: str | None = None
+    answer_media_kind: Literal["image", "audio"] | None = None
     value: int | None = None
     is_secret: bool | None = None
     nominal: int | None = Field(default=None, ge=0)
@@ -212,6 +214,8 @@ def _validate_question(q: Question) -> None:
         raise HTTPException(422, "Правильный вариант должен быть одним из вариантов")
     if q.media_filename and q.media_kind not in ("image", "audio"):
         raise HTTPException(422, "Не указан тип медиа")
+    if q.answer_media_filename and q.answer_media_kind not in ("image", "audio"):
+        raise HTTPException(422, "Не указан тип медиа ответа")
 
 
 def _clean_stage(stage: dict) -> dict:
@@ -476,6 +480,9 @@ def update_question(question_id: int, body: QuestionUpdate, request: Request, se
     if not question.media_filename:
         question.media_filename = None
         question.media_kind = None
+    if not question.answer_media_filename:
+        question.answer_media_filename = None
+        question.answer_media_kind = None
     _validate_question(question)
     session.add(question)
     session.commit()

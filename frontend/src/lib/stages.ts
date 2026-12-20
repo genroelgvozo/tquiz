@@ -15,6 +15,15 @@ export function stageMedia(q: Pick<QuestionData, "media" | "stages">, stage: num
   return stage === 0 ? q.media : q.stages[stage - 1].media;
 }
 
+/** What the hall screen shows: the answer's own media once the answer is shown, else the stage's (as the server picks it). */
+export function mediaOnScreen(
+  q: Pick<QuestionData, "media" | "stages" | "answer_media">,
+  stage: number,
+  answerShown: boolean,
+): MediaRef | null {
+  return answerShown && q.answer_media ? q.answer_media : stageMedia(q, stage);
+}
+
 /** The price a new hint starts with: half of the last stage, rounded down. */
 export function nextStageValue(q: Pick<QuestionData, "value" | "stages">): number {
   const last = q.stages.length > 0 ? q.stages[q.stages.length - 1].value : q.value;

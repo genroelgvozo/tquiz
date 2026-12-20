@@ -17,7 +17,7 @@ import {
 import { useRef, useState } from "react";
 import { uploadMedia } from "../lib/api";
 import { nextStageValue } from "../lib/stages";
-import type { MediaRef, QuestionData, RoundData, StageData } from "../lib/types";
+import type { MediaKind, MediaRef, QuestionData, RoundData, StageData } from "../lib/types";
 import { confirmDialog } from "./dialogs";
 import { notifyApiError } from "./notify";
 import type { Mutate } from "./QuizEditor";
@@ -33,6 +33,54 @@ function MediaThumb({ media }: { media: MediaRef }) {
     <Image src={media.url} alt="" maw={260} mah={160} w="auto" fit="contain" radius="sm" />
   ) : (
     <audio controls src={media.url} preload="none" />
+  );
+}
+
+/** Upload, replace and remove for one media file of the question: its own or its answer's. */
+function QuestionMedia({
+  label,
+  media,
+  onChange,
+}: {
+  label: string;
+  media: MediaRef | null;
+  onChange: (file: { filename: string; kind: MediaKind } | null) => Promise<unknown>;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const onUpload = async (file: File | null) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const uploaded = await uploadMedia(file);
+      await onChange({ filename: uploaded.filename, kind: uploaded.kind });
+    } catch (e) {
+      notifyApiError(e, "Не удалось загрузить файл");
+    } finally {
+      setUploading(false);
+    }
+  };
+  return (
+    <Input.Wrapper label={label}>
+      <Group gap="xs" mt={4}>
+        <FileButton accept={MEDIA_ACCEPT} onChange={onUpload}>
+          {(props) => (
+            <Button variant="default" loading={uploading} {...props}>
+              {media ? "Заменить файл" : "Загрузить файл"}
+            </Button>
+          )}
+        </FileButton>
+        {media && (
+          <Button variant="default" onClick={() => onChange(null)}>
+            Убрать
+          </Button>
+        )}
+      </Group>
+      {media && (
+        <Box mt="xs">
+          <MediaThumb media={media} />
+        </Box>
+      )}
+    </Input.Wrapper>
   );
 }
 
@@ -59,7 +107,6 @@ export default function QuestionForm({
   // options are edited locally and saved as a whole (server validates 2–4 non-empty)
   const [options, setOptions] = useState<string[]>(question.options);
   const [correct, setCorrect] = useState<number | null>(question.correct_option);
-  const [uploading, setUploading] = useState(false);
   const [uploadingStage, setUploadingStage] = useState<number | null>(null);
 
   // stages are edited locally and saved as a whole list, like the options. Every change starts from the
@@ -94,19 +141,6 @@ export default function QuestionForm({
     const filled = next.map((o) => o.trim());
     if (filled.length > 0 && (filled.length < 2 || filled.some((o) => !o))) return; // wait until valid
     patch({ options: filled, correct_option: filled.length ? nextCorrect : null });
-  };
-
-  const onUpload = async (file: File | null) => {
-    if (!file) return;
-    setUploading(true);
-    try {
-      const media = await uploadMedia(file);
-      await patch({ media_filename: media.filename, media_kind: media.kind });
-    } catch (e) {
-      notifyApiError(e, "Не удалось загрузить файл");
-    } finally {
-      setUploading(false);
-    }
   };
 
   const textField = (label: string, key: "text" | "answer" | "bonus_answer", rows = 3) => (
@@ -169,27 +203,16 @@ export default function QuestionForm({
       {textField("Правильный ответ (видишь только ты)", "answer", 2)}
       {!isJeopardy && question.bonus > 0 && textField("Доп. ответ (видишь только ты)", "bonus_answer", 2)}
 
-      <Input.Wrapper label="Медиа (картинка или аудио)">
-        <Group gap="xs" mt={4}>
-          <FileButton accept={MEDIA_ACCEPT} onChange={onUpload}>
-            {(props) => (
-              <Button variant="default" loading={uploading} {...props}>
-                {question.media ? "Заменить файл" : "Загрузить файл"}
-              </Button>
-            )}
-          </FileButton>
-          {question.media && (
-            <Button variant="default" onClick={() => patch({ media_filename: null, media_kind: null })}>
-              Убрать
-            </Button>
-          )}
-        </Group>
-        {question.media && (
-          <Box mt="xs">
-            <MediaThumb media={question.media} />
-          </Box>
-        )}
-      </Input.Wrapper>
+      <QuestionMedia
+        label="Медиа (картинка или аудио)"
+        media={question.media}
+        onChange={(file) => patch({ media_filename: file?.filename ?? null, media_kind: file?.kind ?? null })}
+      />
+      <QuestionMedia
+        label="Медиа ответа (покажется на экране вместо медиа вопроса)"
+        media={question.answer_media}
+        onChange={(file) => patch({ answer_media_filename: file?.filename ?? null, answer_media_kind: file?.kind ?? null })}
+      />
 
       {isJeopardy && !question.is_secret && (
         <Box>
