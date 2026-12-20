@@ -1,7 +1,7 @@
 import { Alert, Stack, Text } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useServerClock } from "../../lib/clock";
-import { stageLabel, stageMedia } from "../../lib/stages";
+import { mediaOnScreen, stageLabel } from "../../lib/stages";
 import { typedChars } from "../../lib/typing";
 import type { QuestionData, TypingView } from "../../lib/types";
 import { AudioControls, MediaPreview, PrintingQuestionBox, QuestionBox } from "./common";
@@ -34,7 +34,8 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
       ? { base: j.typed_base, since: j.typing_since, speed: round.type_speed }
       : null;
   const answer = current.answer || "—";
-  const media = stageMedia(current, j.stage);
+  // the same media as on the screen: the answer's own one replaces the question's once the answer is shown
+  const media = mediaOnScreen(current, j.stage, j.phase === "answer");
   const firstAt = j.buzzes[0]?.at ?? 0;
 
   let status: ReactNode = null;

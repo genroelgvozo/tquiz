@@ -59,6 +59,9 @@ class Question(SQLModel, table=True):
     answer: str = ""
     media_filename: str | None = None
     media_kind: str | None = None  # "image" | "audio"
+    # shown on the screen instead of the question's media once the answer is shown
+    answer_media_filename: str | None = None
+    answer_media_kind: str | None = None
     # jeopardy
     value: int = 0
     is_secret: bool = False

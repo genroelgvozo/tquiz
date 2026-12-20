@@ -30,6 +30,8 @@ export interface QuestionData {
   text: string;
   answer: string;
   media: MediaRef | null;
+  /** Replaces `media` (or the hint stage's media) on the screen once the answer is shown. */
+  answer_media: MediaRef | null;
   value: number;
   is_secret: boolean;
   nominal: number;

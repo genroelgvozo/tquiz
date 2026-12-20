@@ -304,6 +304,8 @@ def _preload(game: Game) -> list[str]:
             add(question.media)
             for stage in question.stages:
                 add(stage.media)
+            # the answer's media too, so it shows at once; the screen question gets it only once the answer is shown
+            add(question.answer_media)
     add(game.quiz.background)
     add(game.quiz.lobby_music)
     rounds = game.quiz.rounds
@@ -334,7 +336,7 @@ def _screen_jeopardy(game: Game, rnd: RoundData) -> ScreenJeopardy:
         question = ScreenQuestion(
             title=_jeopardy_label(rnd, current, j.stage),
             text=None if j.phase == "secret" else current.text,
-            media=None if j.phase == "secret" else current.media_at(j.stage),
+            media=None if j.phase == "secret" else current.media_on_screen(j.stage, j.phase == "answer"),
             options=[],
             answer=current.answer if j.phase == "answer" else None,
             highlight_option=None,
@@ -373,7 +375,7 @@ def _screen_free(game: Game, rnd: RoundData) -> ScreenFree:
         question=ScreenQuestion(
             title=f"Вопрос {index + 1} из {total}",
             text=current.text,
-            media=current.media,
+            media=current.media_on_screen(0, show_answer),
             options=list(current.options),
             answer=_revealed_answer(current) if show_answer else None,
             highlight_option=current.correct_option if show_answer else None,
