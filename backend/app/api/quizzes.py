@@ -86,6 +86,10 @@ class MoveBody(BaseModel):
     delta: Literal[-1, 1]
 
 
+class MoveToBody(BaseModel):
+    index: int = Field(ge=0)  # place among the siblings, from 0; past the end means last
+
+
 # ---------- helpers ----------
 
 
@@ -130,6 +134,15 @@ def _move(session: Session, obj, siblings: list, delta: int) -> None:
         for s in siblings:
             session.add(s)
         session.commit()
+
+
+def _move_to(session: Session, obj, siblings: list, index: int) -> None:
+    ordered = [s for s in siblings if s.id != obj.id]
+    ordered.insert(min(index, len(ordered)), obj)
+    for pos, s in enumerate(ordered):
+        s.position = pos
+        session.add(s)
+    session.commit()
 
 
 def _delete_round_children(session: Session, round_id: int) -> None:
@@ -433,16 +446,30 @@ def delete_question(question_id: int, request: Request, session: Session = Depen
     return _payload(session, request, rnd.quiz_id)
 
 
-@router.post("/api/questions/{question_id}/move")
-def move_question(question_id: int, body: MoveBody, request: Request, session: Session = Depends(get_session)) -> dict:
-    question = _get(session, Question, question_id)
-    rnd = _get(session, Round, question.round_id)
-    _ensure_unlocked(request, rnd.quiz_id)
+def _question_siblings(session: Session, question: Question) -> list[Question]:
+    """Questions ordered together with this one: its theme in jeopardy, its round in free input."""
     cond = (
         Question.category_id == question.category_id
         if question.category_id is not None
         else Question.round_id == question.round_id
     )
-    siblings = session.exec(select(Question).where(cond).order_by(Question.position, Question.id)).all()
-    _move(session, question, list(siblings), body.delta)
+    return list(session.exec(select(Question).where(cond).order_by(Question.position, Question.id)).all())
+
+
+@router.post("/api/questions/{question_id}/move")
+def move_question(question_id: int, body: MoveBody, request: Request, session: Session = Depends(get_session)) -> dict:
+    question = _get(session, Question, question_id)
+    rnd = _get(session, Round, question.round_id)
+    _ensure_unlocked(request, rnd.quiz_id)
+    _move(session, question, _question_siblings(session, question), body.delta)
+    return _payload(session, request, rnd.quiz_id)
+
+
+@router.post("/api/questions/{question_id}/move-to")
+def move_question_to(question_id: int, body: MoveToBody, request: Request, session: Session = Depends(get_session)) -> dict:
+    """Drag and drop in the editor: put the question at `index` among its siblings."""
+    question = _get(session, Question, question_id)
+    rnd = _get(session, Round, question.round_id)
+    _ensure_unlocked(request, rnd.quiz_id)
+    _move_to(session, question, _question_siblings(session, question), body.index)
     return _payload(session, request, rnd.quiz_id)

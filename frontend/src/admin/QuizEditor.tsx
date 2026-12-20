@@ -15,6 +15,7 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
+import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, uploadMedia } from "../lib/api";
@@ -23,6 +24,7 @@ import { confirmDialog, newRoundDialog, promptDialog } from "./dialogs";
 import { notifyApiError, notifyError } from "./notify";
 import QuestionForm from "./QuestionForm";
 import { incompleteCount, missingParts } from "./questionStatus";
+import { moveItem } from "./reorder";
 import QuizAppearance from "./QuizAppearance";
 import RoundSettings from "./RoundSettings";
 import { ROUND_KINDS } from "./roundKinds";
@@ -58,11 +60,12 @@ export default function QuizEditor() {
   const [payload, setPayload] = useState<EditorPayload | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<EditorPayload>("GET", `/api/quizzes/${quizId}`)
       .then(setPayload)
       .catch((e) => notifyApiError(e, "Не удалось загрузить квиз"));
   }, [quizId]);
+  useEffect(load, [load]);
 
   const mutate: Mutate = useCallback(async (method, path, body) => {
     try {
@@ -74,6 +77,19 @@ export default function QuizEditor() {
       return false;
     }
   }, []);
+
+  /** Drag and drop of a free-input question: the list shows the new order at once, the server's answer replaces it. */
+  const moveQuestion = async (round: RoundData, from: number, to: number) => {
+    if (from === to) return;
+    const question = round.questions[from];
+    setPayload((p) =>
+      p && {
+        ...p,
+        quiz: { ...p.quiz, rounds: p.quiz.rounds.map((r) => (r.id === round.id ? { ...r, questions: moveItem(r.questions, from, to) } : r)) },
+      },
+    );
+    if (!(await mutate("POST", `/api/questions/${question.id}/move-to`, { index: to }))) load();
+  };
 
   if (!payload) return null;
   const { quiz, locked } = payload;
@@ -300,40 +316,60 @@ export default function QuizEditor() {
                         </>
                       ) : (
                         <>
-                          {r.questions.map((q, qi) => {
-                            const missing = missingParts(q);
-                            return (
-                              <NavLink
-                                key={q.id}
-                                component="div"
-                                color="blue"
-                                bdrs="sm"
-                                noWrap
-                                active={isSelected("question", q.id)}
-                                onClick={() => setSelection({ kind: "question", id: q.id })}
-                                label={
-                                  <>
-                                    {qi + 1}.{" "}
-                                    {q.text || (
-                                      <Text span c="dimmed" inherit>
-                                        пустой вопрос
-                                      </Text>
-                                    )}
-                                  </>
-                                }
-                                title={missing.length > 0 ? `Не заполнено: ${missing.join(", ")}` : undefined}
-                                rightSection={
-                                  (q.options.length > 0 || q.media || missing.length > 0) && (
-                                    <Group gap={4} wrap="nowrap">
-                                      {missing.length > 0 && <Badge color="orange">{missing.join(", ")}</Badge>}
-                                      {q.options.length > 0 && <Badge>варианты</Badge>}
-                                      {q.media && <Badge>{q.media.kind === "audio" ? "♪" : "▣"}</Badge>}
-                                    </Group>
-                                  )
-                                }
-                              />
-                            );
-                          })}
+                          <DragDropContext onDragEnd={(res) => res.destination && void moveQuestion(r, res.source.index, res.destination.index)}>
+                            <Droppable droppableId={`round-${r.id}`}>
+                              {(drop) => (
+                                <Box ref={drop.innerRef} {...drop.droppableProps}>
+                                  {r.questions.map((q, qi) => {
+                                    const missing = missingParts(q);
+                                    return (
+                                      <Draggable key={q.id} draggableId={String(q.id)} index={qi} isDragDisabled={locked}>
+                                        {(drag) => (
+                                          // padding, not a gap: the drag library measures the boxes of the rows
+                                          <Box ref={drag.innerRef} {...drag.draggableProps} {...drag.dragHandleProps} pb={2}>
+                                            <NavLink
+                                              component="div"
+                                              color="blue"
+                                              bdrs="sm"
+                                              noWrap
+                                              active={isSelected("question", q.id)}
+                                              onClick={() => setSelection({ kind: "question", id: q.id })}
+                                              label={
+                                                <>
+                                                  {qi + 1}.{" "}
+                                                  {q.text || (
+                                                    <Text span c="dimmed" inherit>
+                                                      пустой вопрос
+                                                    </Text>
+                                                  )}
+                                                </>
+                                              }
+                                              title={missing.length > 0 ? `Не заполнено: ${missing.join(", ")}` : undefined}
+                                              rightSection={
+                                                (q.options.length > 0 || q.media || missing.length > 0) && (
+                                                  <Group gap={4} wrap="nowrap">
+                                                    {/* just a mark: what is missing is in the row's tooltip */}
+                                                    {missing.length > 0 && (
+                                                      <Badge color="orange" variant="filled" circle aria-label="Вопрос заполнен не до конца">
+                                                        !
+                                                      </Badge>
+                                                    )}
+                                                    {q.options.length > 0 && <Badge>варианты</Badge>}
+                                                    {q.media && <Badge>{q.media.kind === "audio" ? "♪" : "▣"}</Badge>}
+                                                  </Group>
+                                                )
+                                              }
+                                            />
+                                          </Box>
+                                        )}
+                                      </Draggable>
+                                    );
+                                  })}
+                                  {drop.placeholder}
+                                </Box>
+                              )}
+                            </Droppable>
+                          </DragDropContext>
                           <AddButton onClick={() => addQuestion(r)}>+ вопрос</AddButton>
                         </>
                       )}

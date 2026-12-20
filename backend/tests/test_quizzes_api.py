@@ -47,6 +47,34 @@ def test_move_round(admin_client):
     assert [r["title"] for r in p["quiz"]["rounds"]] == ["2", "1"]
 
 
+def _free_round_with_questions(c, texts):
+    qid = make_quiz(c)
+    rnd = c.post(f"/api/quizzes/{qid}/rounds", json={"title": "Ввод", "kind": "free"}).json()["quiz"]["rounds"][0]
+    for t in texts:
+        q = c.post(f"/api/rounds/{rnd['id']}/questions", json={}).json()["quiz"]["rounds"][0]["questions"][-1]
+        c.patch(f"/api/questions/{q['id']}", json={"text": t})
+    questions = c.get(f"/api/quizzes/{qid}").json()["quiz"]["rounds"][0]["questions"]
+    return qid, {q["text"]: q["id"] for q in questions}
+
+
+def test_move_question_to_index(admin_client):
+    qid, ids = _free_round_with_questions(admin_client, ["1", "2", "3", "4"])
+    texts = lambda p: [q["text"] for q in p["quiz"]["rounds"][0]["questions"]]  # noqa: E731
+    p = admin_client.post(f"/api/questions/{ids['4']}/move-to", json={"index": 0}).json()
+    assert texts(p) == ["4", "1", "2", "3"]
+    p = admin_client.post(f"/api/questions/{ids['4']}/move-to", json={"index": 2}).json()
+    assert texts(p) == ["1", "2", "4", "3"]
+    p = admin_client.post(f"/api/questions/{ids['1']}/move-to", json={"index": 99}).json()  # past the end: last
+    assert texts(p) == ["2", "4", "3", "1"]
+    assert admin_client.post(f"/api/questions/{ids['1']}/move-to", json={"index": -1}).status_code == 422
+
+
+def test_move_question_to_index_locked(admin_client, client):
+    qid, ids = _free_round_with_questions(admin_client, ["1", "2"])
+    client.app.state.locked_quiz_id = lambda: qid
+    assert admin_client.post(f"/api/questions/{ids['2']}/move-to", json={"index": 0}).status_code == 409
+
+
 def test_copy_quiz_deep(admin_client):
     qid = make_quiz(admin_client)
     admin_client.post(f"/api/quizzes/{qid}/rounds", json={"title": "1", "kind": "free"})
