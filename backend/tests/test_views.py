@@ -21,7 +21,7 @@ def scripted_states():
             ),
             free_round(
                 2,
-                [q(3, answer=SECRET_ANS, media=IMG), q(4, answer=SECRET_ANS, options=["x", "y"], correct_option=1)],
+                [q(3, answer=SECRET_ANS, media=IMG), q(4, answer=SECRET_ANS, options=["x", "y"], correct_option=1, bonus=1, bonus_answer=SECRET_ANS)],
                 stakes=True,
             ),
         ]
@@ -63,7 +63,10 @@ def answer_each_states():
         [
             free_round(
                 1,
-                [q(5, answer=SECRET_ANS, options=["x", "y"], correct_option=1, media=IMG), q(6, answer=SECRET_ANS)],
+                [
+                    q(5, answer=SECRET_ANS, options=["x", "y"], correct_option=1, media=IMG, bonus=1, bonus_answer=SECRET_ANS),
+                    q(6, answer=SECRET_ANS, bonus=1, bonus_answer=SECRET_ANS),
+                ],
                 answer_each=True,
             )
         ]
