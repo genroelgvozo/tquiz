@@ -49,12 +49,19 @@ export function QuestionBody({
       >
         {typing && now ? <TypedText text={q.text ?? ""} typing={typing} now={now} /> : q.text}
       </motion.div>
-      {q.media?.kind === "image" && (
-        <div className="scr-q-image">
-          <img src={q.media.url} alt="" />
-        </div>
-      )}
-      {q.media?.kind === "audio" && <div className="scr-q-audio">♪</div>}
+      {/* keyed by the file: the next hint stage of a jeopardy question slides its media in instead of the last one */}
+      <AnimatePresence initial={false} mode="wait">
+        {q.media?.kind === "image" && (
+          <motion.div key={q.media.url} className="scr-q-image" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
+            <img src={q.media.url} alt="" />
+          </motion.div>
+        )}
+        {q.media?.kind === "audio" && (
+          <motion.div key={q.media.url} className="scr-q-audio" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
+            ♪
+          </motion.div>
+        )}
+      </AnimatePresence>
       {q.options.length > 0 && <Options options={q.options} highlight={q.highlight_option} />}
       {/* its own presence: an answer already there when the scene is drawn shows at once, a new one pops up */}
       <AnimatePresence initial={false}>

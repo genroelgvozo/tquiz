@@ -1,6 +1,7 @@
 import { Alert, Stack, Text } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useServerClock } from "../../lib/clock";
+import { stageLabel, stageMedia } from "../../lib/stages";
 import { typedChars } from "../../lib/typing";
 import type { QuestionData, TypingView } from "../../lib/types";
 import { AudioControls, MediaPreview, PrintingQuestionBox, QuestionBox } from "./common";
@@ -26,12 +27,13 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
   }
   if (!current) return <Text c="dimmed">Выберите вопрос в сетке.</Text>;
 
-  // the screen prints a plain question letter by letter: the host sees how far it got
+  // the screen prints a plain question letter by letter, on its first stage only: the host sees how far it got
   const typing: TypingView | null =
-    round.typewriter && j.phase === "question" && !current.is_secret
+    round.typewriter && j.phase === "question" && !current.is_secret && j.stage === 0
       ? { base: j.typed_base, since: j.typing_since, speed: round.type_speed }
       : null;
   const answer = current.answer || "—";
+  const media = stageMedia(current, j.stage);
   const firstAt = j.buzzes[0]?.at ?? 0;
 
   let status: ReactNode = null;
@@ -70,7 +72,7 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
   return (
     <Stack gap="md">
       <Text fw={600} c="dimmed">
-        {currentCat} · {current.value}
+        {stageLabel(currentCat, current, j.stage)}
         {current.is_secret && " · секрет"}
       </Text>
       {typing && typing.since !== null ? (
@@ -78,8 +80,8 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
       ) : (
         <QuestionBox text={current.text} answer={answer} typed={typing ? typedChars(typing, now(), current.text.length) : undefined} />
       )}
-      <MediaPreview media={current.media} />
-      {current.media?.kind === "audio" && <AudioControls send={send} />}
+      <MediaPreview media={media} />
+      {media?.kind === "audio" && <AudioControls send={send} />}
       {status && (
         <Alert color="yellow" variant="light">
           <Text fz="xl" fw={600}>
