@@ -110,7 +110,9 @@ def on_team_deleted(game: "Game", team_id: str) -> None:
         j.chooser_team_id = None
     if j.answering_team_id == team_id:
         j.answering_team_id = None
-        _after_wrong(game, j)
+        if j.phase == "question":
+            # a team that already answered right keeps the answer shown: nothing reopens or resumes
+            _after_wrong(game, j)
 
 
 def buzzer_status(game: "Game", team_id: str) -> BuzzerStatus:

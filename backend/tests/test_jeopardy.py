@@ -388,3 +388,13 @@ def test_wrong_answer_without_audio_sends_nothing():
     seq = g.state.audio.seq
     g.apply_admin(Judge(correct=False))
     assert (g.state.audio.action, g.state.audio.seq) == ("stop", seq)
+
+
+def test_deleting_team_after_correct_answer_keeps_pause():
+    g, _, (a, *_) = _buzz_on_audio()
+    g.apply_admin(Judge(correct=True))
+    seq = g.state.audio.seq
+    g.apply_admin(DeleteTeam(team_id=a))
+    j = g.state.jeopardy
+    assert (j.phase, j.buttons) == ("answer", "closed")
+    assert (g.state.audio.action, g.state.audio.seq) == ("pause", seq)
