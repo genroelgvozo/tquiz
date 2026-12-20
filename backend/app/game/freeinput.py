@@ -135,7 +135,7 @@ def _open(game: "Game", index: int) -> None:
         free.timer.status = "finished"  # its answer is on the screen: the question never reopens
     if question.id not in free.opened:
         free.opened.append(question.id)
-    game.audio_for(question)
+    game.audio_for(question.media)
     game.new_music_context()
 
 

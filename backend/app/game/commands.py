@@ -113,6 +113,10 @@ class ToBoard(_Cmd):
     type: Literal["to_board"] = "to_board"
 
 
+class NextStage(_Cmd):
+    type: Literal["next_stage"] = "next_stage"
+
+
 # ---------- host: free input ----------
 
 
@@ -197,7 +201,7 @@ AdminCommand = Annotated[
     Union[
         ShowQr, StartGame, StartRound, NextRound, FinishGame, RenameTeam, DeleteTeam,
         ApproveRejoin, RejectRejoin, AdjustScore, Undo, SetOverlay, AudioControl, MusicToggle,
-        SetChooser, OpenCell, SetSecretRecipient, OpenButtons, Judge, Reveal, ToBoard,
+        SetChooser, OpenCell, SetSecretRecipient, OpenButtons, Judge, Reveal, ToBoard, NextStage,
         OpenQuestion, TimerStart, TimerPause, TimerResume, TimerAdd, TimerFinish,
         StartReview, ReviewGoto, ReviewShowAnswer, ShowAnswer, Mark,
     ],

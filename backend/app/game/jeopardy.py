@@ -3,11 +3,21 @@
 from typing import TYPE_CHECKING, Literal
 
 from app.game import scoring
-from app.game.commands import BuzzCmd, Judge, OpenButtons, OpenCell, Reveal, SetChooser, SetSecretRecipient, ToBoard
+from app.game.commands import (
+    BuzzCmd,
+    Judge,
+    NextStage,
+    OpenButtons,
+    OpenCell,
+    Reveal,
+    SetChooser,
+    SetSecretRecipient,
+    ToBoard,
+)
 from app.game.constants import FALSE_START_LOCK, REVEAL_SECONDS
 from app.game.errors import GameError
 from app.game.state import Buzz, JeopardyState
-from app.quizdata import QuestionData
+from app.quizdata import MediaRef, QuestionData
 
 if TYPE_CHECKING:
     from app.game.engine import Game
@@ -28,8 +38,19 @@ def current_question(game: "Game") -> QuestionData | None:
     return game.current_round().find_question(j.question_id)
 
 
-def _has_audio(question: QuestionData | None) -> bool:
-    return question is not None and question.media is not None and question.media.kind == "audio"
+def current_media(game: "Game") -> MediaRef | None:
+    """The media of the hint stage on the screen now."""
+    question = current_question(game)
+    return question.media_at(game.state.jeopardy.stage) if question is not None else None
+
+
+def _has_more_stages(game: "Game", j: JeopardyState) -> bool:
+    question = current_question(game)
+    return question is not None and j.stage + 1 < question.stage_count()
+
+
+def _has_audio(media: MediaRef | None) -> bool:
+    return media is not None and media.kind == "audio"
 
 
 def _stop_question(j: JeopardyState) -> None:
@@ -47,18 +68,22 @@ def _start_question(game: "Game", j: JeopardyState, at: float) -> None:
     else:
         j.buttons = "bar"
         j.bar_ends_at = at + rnd.bar_seconds
-    if rnd.typewriter:
+    if rnd.typewriter and j.stage == 0:
         j.typed_base = 0.0
         j.typing_since = at
     j.starts_at = None
-    game.audio_for(current_question(game))
+    game.audio_for(current_media(game))
 
 
 def _after_wrong(game: "Game", j: JeopardyState) -> None:
     """Nobody is answering any more: either reopen buttons for the rest or end the question."""
     paused_seq, j.buzz_pause_seq = j.buzz_pause_seq, None
     everyone_out = all(t.id in j.excluded for t in game.state.teams)
-    if j.secret_recipient_id is not None or everyone_out:
+    if everyone_out and j.secret_recipient_id is None and _has_more_stages(game, j):
+        # the stage is over, the question is not: the host shows the next hint or the answer
+        _stop_question(j)
+        j.bar_ends_at = None
+    elif j.secret_recipient_id is not None or everyone_out:
         j.phase = "answer"
         _stop_question(j)
     else:
@@ -69,7 +94,7 @@ def _after_wrong(game: "Game", j: JeopardyState) -> None:
         if paused_seq is not None and paused_seq == game.state.audio.seq:
             # the rest listen on from where the buzz paused the track, unless the host touched the sound since
             game.set_audio("resume")
-        if game.current_round().typewriter:
+        if game.current_round().typewriter and j.stage == 0:
             # printing goes on from where the accepted buzz froze it (secrets never get here)
             j.typing_since = game.now()
 
@@ -157,6 +182,7 @@ def _open_cell(game: "Game", cmd: OpenCell) -> None:
         raise GameError("Вопрос уже сыгран")
     j.played.append(question.id)
     j.question_id = question.id
+    j.stage = 0
     j.excluded = []
     j.buzzes = []
     j.lockouts = {}
@@ -188,7 +214,7 @@ def _set_secret_recipient(game: "Game", cmd: SetSecretRecipient) -> None:
     j.answering_team_id = cmd.team_id
     j.phase = "question"
     j.buttons = "closed"
-    game.audio_for(current_question(game))
+    game.audio_for(current_question(game).media)
 
 
 def _open_buttons(game: "Game", cmd: OpenButtons) -> None:
@@ -205,19 +231,41 @@ def _judge(game: "Game", cmd: Judge) -> None:
     j = _j(game)
     if j.phase != "question" or j.answering_team_id is None:
         raise GameError("Никто не отвечает")
-    question = current_question(game)
+    value = current_question(game).value_at(j.stage)
     team = game.team(j.answering_team_id)
     if cmd.correct:
-        scoring.add_points(team, game.state.round_index, question.value)
+        scoring.add_points(team, game.state.round_index, value)
         j.chooser_team_id = team.id
         j.phase = "answer"
         _stop_question(j)
     else:
         if game.current_round().minus_on_wrong:
-            scoring.add_points(team, game.state.round_index, -question.value)
+            scoring.add_points(team, game.state.round_index, -value)
         j.excluded.append(team.id)
         j.answering_team_id = None
         _after_wrong(game, j)
+
+
+def _next_stage(game: "Game", cmd: NextStage) -> None:
+    """The next hint: its media replaces the last one and it starts like a new question, cheaper,
+    with the buttons open again for every team."""
+    j = _j(game)
+    if j.phase != "question":
+        raise GameError("Вопрос не открыт")
+    if not _has_more_stages(game, j):
+        raise GameError("Подсказок больше нет")
+    if j.answering_team_id is not None:
+        raise GameError("Сначала оцените ответ")
+    j.stage += 1
+    j.excluded = []
+    j.buzzes = []
+    j.lockouts = {}
+    j.bar_ends_at = None
+    j.buzz_pause_seq = None
+    j.typing_since = None
+    j.buttons = "closed"
+    j.starts_at = game.now() + REVEAL_SECONDS
+    game.set_audio("stop")
 
 
 def _reveal(game: "Game", cmd: Reveal) -> None:
@@ -264,7 +312,7 @@ def _buzz(game: "Game", team_id: str, cmd: BuzzCmd) -> None:
             j.typed_base += (now - j.typing_since) * game.current_round().type_speed
             j.typing_since = None
         j.buzz_pause_seq = None
-        if _has_audio(current_question(game)) and game.state.audio.action != "pause":
+        if _has_audio(current_media(game)) and game.state.audio.action != "pause":
             game.set_audio("pause")
             j.buzz_pause_seq = game.state.audio.seq
     elif j.buttons == "locked":
@@ -280,6 +328,7 @@ HANDLERS: dict = {
     Judge: _judge,
     Reveal: _reveal,
     ToBoard: _to_board,
+    NextStage: _next_stage,
 }
 
 TEAM_HANDLERS: dict = {BuzzCmd: _buzz}

@@ -17,6 +17,7 @@ from app.game.commands import (
     FinishGame,
     Judge,
     NextRound,
+    NextStage,
     OpenCell,
     RejectRejoin,
     RenameTeam,
@@ -36,11 +37,11 @@ from app.game.constants import (  # noqa: F401  (re-exported for callers and tes
 )
 from app.game.errors import GameError
 from app.game.state import AudioAction, AudioCmd, GameState, RejoinRequest, Team
-from app.quizdata import QuestionData, QuizData, RoundData
+from app.quizdata import MediaRef, QuizData, RoundData
 
 __all__ = ["Game", "GameError", "JoinResult"]
 
-UNDOABLE = {Judge, OpenCell, SetSecretRecipient, AdjustScore}
+UNDOABLE = {Judge, OpenCell, SetSecretRecipient, AdjustScore, NextStage}
 
 
 class JoinResult(BaseModel):
@@ -92,9 +93,8 @@ class Game:
     def set_audio(self, action: AudioAction) -> None:
         self.state.audio = AudioCmd(action=action, seq=self.state.audio.seq + 1)
 
-    def audio_for(self, question: QuestionData) -> None:
-        has_audio = question.media is not None and question.media.kind == "audio"
-        self.set_audio("play" if has_audio else "stop")
+    def audio_for(self, media: MediaRef | None) -> None:
+        self.set_audio("play" if media is not None and media.kind == "audio" else "stop")
 
     def new_music_context(self) -> None:
         self.state.music_seq += 1
@@ -195,14 +195,19 @@ def _undo_label(game: Game, cmd) -> str:
     if isinstance(cmd, OpenCell):
         question, category = rnd.find_question(cmd.question_id), rnd.category_of(cmd.question_id)
         return f"открыта {category.name} · {question.value}" if question and category else ""
+    if isinstance(cmd, NextStage):
+        question = jeopardy.current_question(game)
+        category = rnd.category_of(question.id) if question else None
+        return f"подсказка {j.stage + 2} · {category.name}" if category else ""
     if isinstance(cmd, Judge):
         team = game.find_team(j.answering_team_id) if j and j.answering_team_id else None
         question = jeopardy.current_question(game)
         if team is None or question is None:
             return ""
+        value = question.value_at(j.stage)
         if cmd.correct:
-            return f"✓ {team.name} +{question.value}"
-        return f"✗ {team.name} −{question.value}" if rnd.minus_on_wrong else f"✗ {team.name}"
+            return f"✓ {team.name} +{value}"
+        return f"✗ {team.name} −{value}" if rnd.minus_on_wrong else f"✗ {team.name}"
     return ""
 
 
