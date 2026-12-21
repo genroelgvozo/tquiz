@@ -42,6 +42,8 @@ export interface QuestionData {
   correct_option: number | null;
   discuss_seconds: number | null;
   input_seconds: number | null;
+  /** Whether the timer starts by itself on the first open; null: as the round says. */
+  auto_timer: boolean | null;
   /** Hint stages 2–3 of a plain «Своя игра» question; stage 1 is the question itself. */
   stages: StageData[];
 }
@@ -65,6 +67,8 @@ export interface RoundData {
   input_seconds: number;
   stakes: boolean;
   answer_each: boolean;
+  /** The timer starts as soon as a question opens for the first time. */
+  auto_timer: boolean;
   cell_values: number[];
   background: MediaRef | null;
   intro_music: MediaRef | null;

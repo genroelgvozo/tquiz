@@ -180,6 +180,12 @@ export default function RoundSettings({
             checked={round.answer_each}
             onChange={(e) => patch({ answer_each: e.currentTarget.checked })}
           />
+          <Checkbox
+            label="Таймер сразу"
+            description="Таймер стартует, как только вопрос появился на экране"
+            checked={round.auto_timer}
+            onChange={(e) => patch({ auto_timer: e.currentTarget.checked })}
+          />
         </>
       )}
 

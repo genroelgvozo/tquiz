@@ -249,6 +249,23 @@ def test_patch_round_answer_each_and_copy(admin_client):
     assert copy["rounds"][0]["answer_each"] is True
 
 
+def test_auto_timer_saved_cleared_and_copied(admin_client):
+    qid = make_quiz(admin_client)
+    rnd = admin_client.post(f"/api/quizzes/{qid}/rounds", json={"title": "Т", "kind": "free"}).json()["quiz"]["rounds"][0]
+    assert rnd["auto_timer"] is False
+    rnd = admin_client.patch(f"/api/rounds/{rnd['id']}", json={"auto_timer": True}).json()["quiz"]["rounds"][0]
+    assert rnd["auto_timer"] is True
+    q = admin_client.post(f"/api/rounds/{rnd['id']}/questions", json={}).json()["quiz"]["rounds"][0]["questions"][0]
+    assert q["auto_timer"] is None
+    url = f"/api/questions/{q['id']}"
+    q = admin_client.patch(url, json={"auto_timer": False}).json()["quiz"]["rounds"][0]["questions"][0]
+    assert q["auto_timer"] is False
+    copied = admin_client.post(f"/api/quizzes/{qid}/copy").json()["quiz"]["rounds"][0]
+    assert copied["auto_timer"] is True and copied["questions"][0]["auto_timer"] is False
+    q = admin_client.patch(url, json={"auto_timer": None}).json()["quiz"]["rounds"][0]["questions"][0]
+    assert q["auto_timer"] is None
+
+
 def test_copy_quiz_copies_appearance(admin_client):
     qid = make_quiz(admin_client)
     admin_client.patch(
@@ -282,11 +299,12 @@ def test_old_db_gets_appearance_columns(tmp_path):
     rcols = [r[1] for r in con.execute("PRAGMA table_info(round)")]
     for c in ("theme", "background_filename", "lobby_music_filename"):
         assert c in qcols
-    for c in ("background_filename", "intro_music_filename", "think_music_filename", "typewriter", "type_speed", "answer_each"):
+    for c in ("background_filename", "intro_music_filename", "think_music_filename", "typewriter", "type_speed", "answer_each", "auto_timer"):
         assert c in rcols
     assert json.loads(con.execute("SELECT theme FROM quiz").fetchone()[0]) == CREAM
     assert con.execute("SELECT typewriter, type_speed FROM round").fetchone() == (0, 15)
     assert con.execute("SELECT answer_each FROM round").fetchone() == (0,)
+    assert con.execute("SELECT auto_timer FROM round").fetchone() == (0,)
     con.close()
 
 
@@ -321,6 +339,7 @@ def test_old_db_gets_bonus_columns(tmp_path):
     init_db(engine)
     con = sqlite3.connect(tmp_path / "tquiz.db")
     assert con.execute("SELECT bonus, bonus_answer FROM question").fetchone() == (0, "")
+    assert con.execute("SELECT auto_timer FROM question").fetchone() == (None,)
     con.close()
 
 

@@ -41,6 +41,7 @@ def _add_missing_columns(engine: Engine) -> None:
             ("typewriter", "BOOLEAN NOT NULL DEFAULT 0"),
             ("type_speed", "INTEGER NOT NULL DEFAULT 15"),
             ("answer_each", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("auto_timer", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
         "question": [
             ("bonus", "INTEGER NOT NULL DEFAULT 0"),
@@ -48,6 +49,7 @@ def _add_missing_columns(engine: Engine) -> None:
             ("stages", "JSON NOT NULL DEFAULT '[]'"),
             ("answer_media_filename", "VARCHAR"),
             ("answer_media_kind", "VARCHAR"),
+            ("auto_timer", "BOOLEAN"),
         ],
     }
     with engine.begin() as conn:

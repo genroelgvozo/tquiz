@@ -4,6 +4,7 @@ import { ROUND_KINDS } from "../roundKinds";
 import BoardView from "./BoardView";
 import FreeQuestionView from "./FreeQuestionView";
 import JeopardyQuestionView from "./JeopardyQuestionView";
+import NextQuestion from "./NextQuestion";
 import ReviewView from "./ReviewView";
 import type { PanelProps } from "./types";
 
@@ -49,6 +50,7 @@ function IntroView({ view, send }: PanelProps) {
           Показать заставку тура
         </Button>
       )}
+      <NextQuestion view={view} />
     </Stack>
   );
 }

@@ -48,6 +48,7 @@ class RoundUpdate(BaseModel):
     input_seconds: int | None = Field(default=None, ge=0, le=3600)
     stakes: bool | None = None
     answer_each: bool | None = None
+    auto_timer: bool | None = None
     cell_values: list[int] | None = None
     background_filename: str | None = None
     intro_music_filename: str | None = None
@@ -90,6 +91,7 @@ class QuestionUpdate(BaseModel):
     correct_option: int | None = None
     discuss_seconds: int | None = Field(default=None, ge=0, le=3600)
     input_seconds: int | None = Field(default=None, ge=0, le=3600)
+    auto_timer: bool | None = None  # null: as the round says
     stages: list[StageIn] | None = Field(default=None, max_length=2)
 
 
