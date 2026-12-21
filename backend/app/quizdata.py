@@ -54,6 +54,7 @@ class QuestionData(BaseModel):
     correct_option: int | None = None
     discuss_seconds: int | None = None
     input_seconds: int | None = None
+    auto_timer: bool | None = None  # None: as the round says
     stages: list[StageData] = []
 
     # Stage 0 is the question itself; a secret never has stages.
@@ -90,6 +91,7 @@ class RoundData(BaseModel):
     input_seconds: int = 15
     stakes: bool = False
     answer_each: bool = False
+    auto_timer: bool = False
     cell_values: list[int] = [100, 200, 300, 400, 500]
     background: MediaRef | None = None
     intro_music: MediaRef | None = None
@@ -146,6 +148,7 @@ def _question_data(q: Question) -> QuestionData:
         correct_option=q.correct_option,
         discuss_seconds=q.discuss_seconds,
         input_seconds=q.input_seconds,
+        auto_timer=q.auto_timer,
         stages=[
             StageData(
                 media=media_ref(s["media_filename"], s["media_kind"]) if s.get("media_filename") and s.get("media_kind") else None,
@@ -177,6 +180,7 @@ def load_quiz_data(session: Session, quiz_id: int) -> QuizData:
             input_seconds=r.input_seconds,
             stakes=r.stakes,
             answer_each=r.answer_each,
+            auto_timer=r.auto_timer,
             cell_values=list(r.cell_values or DEFAULT_CELL_VALUES),
             background=_ref(r.background_filename, "image"),
             intro_music=_ref(r.intro_music_filename, "audio"),

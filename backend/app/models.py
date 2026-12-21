@@ -35,6 +35,7 @@ class Round(SQLModel, table=True):
     input_seconds: int = 15
     stakes: bool = False
     answer_each: bool = False  # the answer is shown on the screen after each question, no review
+    auto_timer: bool = False  # the timer starts as soon as a question opens for the first time
     # appearance
     background_filename: str | None = None
     intro_music_filename: str | None = None
@@ -75,6 +76,7 @@ class Question(SQLModel, table=True):
     correct_option: int | None = None
     discuss_seconds: int | None = None
     input_seconds: int | None = None
+    auto_timer: bool | None = None  # None: as the round says
 
 
 class ActiveGame(SQLModel, table=True):
