@@ -8,6 +8,7 @@ import AnswerCards from "./AnswerCards";
 import { uncheckedCount, withBonus } from "./check";
 import CheckDrawer from "./CheckDrawer";
 import { AudioControls, MediaPreview, QuestionBox } from "./common";
+import NextQuestion from "./NextQuestion";
 import type { PanelProps } from "./types";
 import { useActionGuard } from "./useActionGuard";
 import { useConsoleHotkeys } from "./useConsoleHotkeys";
@@ -74,6 +75,7 @@ export default function FreeQuestionView({ view, send }: PanelProps) {
         Вся таблица проверки · не проверено: {uncheckedCount(view)}
       </Anchor>
       <CheckDrawer view={view} send={send} opened={checkOpen} onClose={() => setCheckOpen(false)} />
+      <NextQuestion view={view} />
     </Stack>
   );
 }
