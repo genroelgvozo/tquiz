@@ -88,6 +88,11 @@ def _timer_for(rnd: RoundData, question: QuestionData) -> Timer:
     return Timer(total_seconds=discuss + input_seconds, input_seconds=input_seconds)
 
 
+def auto_timer(rnd: RoundData, question: QuestionData) -> bool:
+    """Whether the timer starts by itself when the question opens for the first time."""
+    return question.auto_timer if question.auto_timer is not None else rnd.auto_timer
+
+
 # ---------- state accessors ----------
 
 
@@ -136,6 +141,8 @@ def _open(game: "Game", index: int) -> None:
         free.timer.status = "finished"  # its answer is on the screen: the question never reopens
     if question.id not in free.opened:
         free.opened.append(question.id)
+        if auto_timer(rnd, question):
+            _run_timer(game, free.timer)
     game.audio_for(question.media_on_screen(0, shown))
     game.new_music_context()
 
@@ -171,12 +178,16 @@ def _open_question(game: "Game", cmd: OpenQuestion) -> None:
     _open(game, cmd.index)
 
 
+def _run_timer(game: "Game", t: Timer) -> None:
+    t.status = "running"
+    t.deadline = game.now() + t.total_seconds
+
+
 def _timer_start(game: "Game", cmd: TimerStart) -> None:
     t = _free(game).timer
     if t.status != "idle":
         raise GameError("Таймер уже запускали")
-    t.status = "running"
-    t.deadline = game.now() + t.total_seconds
+    _run_timer(game, t)
 
 
 def _timer_pause(game: "Game", cmd: TimerPause) -> None:

@@ -77,6 +77,16 @@ def test_think_music_follows_timer():
     assert current_music(g).key != m.key
 
 
+def test_auto_timer_starts_think_music_but_not_on_audio_question():
+    quiz = make_quiz([free_round(1, [q(1), q(2, media=MP3)], think_music=MP3, auto_timer=True)])
+    g = new_game(quiz, FakeClock())
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    assert current_music(g).playing
+    g.apply_admin(OpenQuestion(index=1))
+    assert g.state.free.timer.status == "running" and current_music(g) is None
+
+
 def test_no_think_music_on_audio_question():
     g = free_game(questions=[q(1, media=MP3)])
     g.apply_admin(StartGame())

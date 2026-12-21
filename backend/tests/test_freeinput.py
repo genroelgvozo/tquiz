@@ -11,10 +11,10 @@ from app.quizdata import media_ref
 from tests.factories import FakeClock, free_round, make_quiz, new_game, q, round_score
 
 
-def setup(stakes=False, questions=None, answer_each=False):
+def setup(stakes=False, questions=None, answer_each=False, auto_timer=False):
     clock = FakeClock()
     qs = questions or [q(1, answer="Грачи прилетели"), q(2, answer="Брат", options=["А", "Б", "В"], correct_option=1)]
-    g = new_game(make_quiz([free_round(10, qs, stakes=stakes, answer_each=answer_each)]), clock=clock)
+    g = new_game(make_quiz([free_round(10, qs, stakes=stakes, answer_each=answer_each, auto_timer=auto_timer)]), clock=clock)
     a, b, c = (g.join(n).team_id for n in ("А", "Б", "В"))
     g.apply_admin(StartGame())
     g.apply_admin(StartRound())
@@ -51,6 +51,32 @@ def test_timer_two_phase_defaults_pause_add_finish():
 def test_question_seconds_override():
     g, *_ = setup(questions=[q(1, discuss_seconds=30, input_seconds=10)])
     assert g.state.free.timer.total_seconds == 40
+
+
+def test_auto_timer_starts_on_first_open():
+    g, clock, *_ = setup(auto_timer=True)
+    t = g.state.free.timer
+    assert (t.status, t.deadline) == ("running", clock() + 75)
+    g.apply_admin(OpenQuestion(index=1))
+    assert g.state.free.timer.status == "running"
+
+
+def test_question_auto_timer_overrides_round():
+    g, *_ = setup(auto_timer=True, questions=[q(1, auto_timer=False), q(2)])
+    assert g.state.free.timer.status == "idle"
+    g, *_ = setup(questions=[q(1, auto_timer=True), q(2)])
+    assert g.state.free.timer.status == "running"
+    g.apply_admin(OpenQuestion(index=1))
+    assert g.state.free.timer.status == "idle"
+
+
+def test_auto_timer_not_on_revisit():
+    g, *_ = setup(auto_timer=True)
+    g.apply_admin(OpenQuestion(index=1))
+    g.apply_admin(OpenQuestion(index=0))
+    assert g.state.free.timer.status == "idle"
+    g.apply_admin(TimerStart())  # the host can still start it by hand
+    assert g.state.free.timer.status == "running"
 
 
 def test_answer_accepted_within_grace_after_deadline():
