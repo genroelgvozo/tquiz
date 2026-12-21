@@ -89,6 +89,13 @@ const QUESTION_TYPES = [
   { value: "secret", label: "секрет" },
 ];
 
+/** «Запуск таймера» of a free-input question: null follows the round. */
+const AUTO_TIMER_VALUE = { round: null, auto: true, manual: false } as const;
+type AutoTimerChoice = keyof typeof AUTO_TIMER_VALUE;
+function autoTimerChoice(value: boolean | null): AutoTimerChoice {
+  return value === null ? "round" : value ? "auto" : "manual";
+}
+
 export default function QuestionForm({
   question,
   round,
@@ -321,6 +328,17 @@ export default function QuestionForm({
           <SimpleGrid cols={2}>
             {optionalNumber("Своё время обсуждения, с", "discuss_seconds", round.discuss_seconds)}
             {optionalNumber("Своё время ввода, с", "input_seconds", round.input_seconds)}
+            <Select
+              label="Запуск таймера"
+              allowDeselect={false}
+              data={[
+                { value: "round", label: `как в туре (${round.auto_timer ? "сразу" : "вручную"})` },
+                { value: "auto", label: "сразу" },
+                { value: "manual", label: "вручную" },
+              ]}
+              value={autoTimerChoice(question.auto_timer)}
+              onChange={(v) => v && patch({ auto_timer: AUTO_TIMER_VALUE[v as AutoTimerChoice] })}
+            />
           </SimpleGrid>
         </>
       )}
