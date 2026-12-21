@@ -12,10 +12,11 @@ function round(kind: RoundKind, questions: Q[], roundAuto = false) {
   return { kind, auto_timer: roundAuto, categories: [], questions: questions.map((q) => ({ auto_timer: null, ...q })) };
 }
 
-function freeView(o: { index: number; questions: Q[]; roundAuto?: boolean; phase?: "question" | "review" }): AdminView {
+function freeView(o: { index: number; questions: Q[]; roundAuto?: boolean; phase?: "question" | "review"; opened?: number[] }): AdminView {
+  const opened = o.opened ?? o.questions.slice(0, o.index + 1).map((q) => q.id);
   return {
     quiz: { rounds: [round("free", o.questions, o.roundAuto)] },
-    state: { stage: "free", round_index: 0, free: { phase: o.phase ?? "question", index: o.index } },
+    state: { stage: "free", round_index: 0, free: { phase: o.phase ?? "question", index: o.index, opened } },
   } as unknown as AdminView;
 }
 
@@ -31,6 +32,12 @@ test("free question: the next one with its number and auto timer", () => {
   const p = nextPreview(freeView({ index: 0, roundAuto: true, questions: [{ id: 1 }, { id: 2, auto_timer: null }] }));
   assert.ok(p?.kind === "question");
   assert.deepEqual([p.number, p.question.id, p.autoTimer], [2, 2, true]);
+});
+
+test("a question that was already open gets no auto timer mark: reopening never starts it", () => {
+  const p = nextPreview(freeView({ index: 0, roundAuto: true, questions: [{ id: 1 }, { id: 2 }], opened: [1, 2] }));
+  assert.ok(p?.kind === "question");
+  assert.equal(p.autoTimer, false);
 });
 
 test("question override wins over the round", () => {
