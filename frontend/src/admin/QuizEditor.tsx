@@ -285,7 +285,7 @@ export default function QuizEditor() {
         <Button onClick={start}>Начать игру</Button>
       </Group>
 
-      <Paper withBorder p="md">
+      <Paper withBorder px="md" py="sm">
         <QuizAppearance quiz={quiz} locked={locked} mutate={mutate} />
       </Paper>
 
