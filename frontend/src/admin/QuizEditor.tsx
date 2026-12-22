@@ -8,7 +8,7 @@ import {
   Divider,
   Fieldset,
   FileButton,
-  Grid,
+  Flex,
   Group,
   NavLink,
   Paper,
@@ -36,9 +36,8 @@ import { SectionLabel } from "./ui";
 
 type Selection = { kind: "round"; id: number } | { kind: "question"; id: number } | null;
 
-/** The form column sticks just under the app header; on a wide screen the form scrolls inside its frame. */
-const FORM_TOP = "calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-xs))";
-const FORM_MAX_HEIGHT = "calc(100dvh - var(--app-shell-header-offset, 0rem) - 2.5rem)";
+/** On a wide screen the editor fits the window under the app header: the page does not scroll, its two columns do. */
+const EDITOR_HEIGHT = "calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--app-shell-padding, 0rem))";
 
 export type Mutate = (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
 
@@ -242,9 +241,8 @@ export default function QuizEditor() {
     }
   };
 
-  return (
-    <SaveTrackerContext.Provider value={tracker}>
-    <Stack>
+  const editor = (
+    <Stack h={{ md: EDITOR_HEIGHT }}>
       {locked && (
         <Alert color="yellow" variant="light">
           Идёт игра — редактирование недоступно
@@ -286,12 +284,16 @@ export default function QuizEditor() {
         <QuizAppearance quiz={quiz} locked={locked} mutate={mutate} />
       </Paper>
 
-      <Grid align="flex-start">
-        <Grid.Col span={{ base: 12, md: 4 }}>
-          <Fieldset variant="unstyled" disabled={locked} m={0}>
-            <Paper withBorder p="sm">
-              <SectionLabel>Туры</SectionLabel>
-              <Stack gap="sm">
+      {/* one scroll per column; the scrollbar takes its own room and never covers a button */}
+      <Flex flex={{ md: 1 }} mih={0} gap="md" direction={{ base: "column", md: "row" }}>
+        <Fieldset variant="unstyled" disabled={locked} m={0} flex={{ md: 1 }} miw={0}>
+          <Paper withBorder h="100%" component={Stack} gap={0}>
+            <Group px="md" py="xs">
+              <SectionLabel mb={0}>Туры</SectionLabel>
+            </Group>
+            <Divider />
+            <ScrollArea flex={1} mih={0} scrollbars="y" offsetScrollbars="present">
+              <Stack gap="sm" p="sm">
                 {quiz.rounds.map((r, i) => (
                   <div key={r.id}>
                     <NavLink
@@ -445,21 +447,26 @@ export default function QuizEditor() {
                   + тур
                 </Button>
               </Stack>
-            </Paper>
-          </Fieldset>
-        </Grid.Col>
+            </ScrollArea>
+          </Paper>
+        </Fieldset>
 
-        {/* the form follows the page down: a question far down the tree does not leave its form at the top */}
-        <Grid.Col span={{ base: 12, md: 8 }} pos={{ base: "static", md: "sticky" }} top={FORM_TOP}>
-          <Fieldset variant="unstyled" disabled={locked} m={0}>
-            <Paper withBorder>
+        <Fieldset variant="unstyled" disabled={locked} m={0} flex={{ md: 2 }} miw={0}>
+          <Paper withBorder h="100%">
+            <Stack h="100%" gap={0}>
               <Group justify="space-between" wrap="nowrap" px="md" py="xs">
                 <SectionLabel mb={0}>{panelTitle || "Редактор"}</SectionLabel>
                 <SaveIndicator state={saveState} />
               </Group>
               <Divider />
               {/* a new selection starts at the top of its form */}
-              <ScrollArea.Autosize key={selection ? `${selection.kind}-${selection.id}` : "none"} mah={{ md: FORM_MAX_HEIGHT }}>
+              <ScrollArea
+                key={selection ? `${selection.kind}-${selection.id}` : "none"}
+                flex={1}
+                mih={0}
+                scrollbars="y"
+                offsetScrollbars="present"
+              >
                 <Box p="md">
                   {selectedRound && (
                     <RoundSettings
@@ -480,14 +487,15 @@ export default function QuizEditor() {
                   )}
                   {!selectedRound && !selectedQuestion && <Text c="dimmed">Выберите тур или вопрос слева.</Text>}
                 </Box>
-              </ScrollArea.Autosize>
-            </Paper>
-          </Fieldset>
-        </Grid.Col>
-      </Grid>
+              </ScrollArea>
+            </Stack>
+          </Paper>
+        </Fieldset>
+      </Flex>
     </Stack>
-    </SaveTrackerContext.Provider>
   );
+  // the fields report their edits for the save status and get flushed when the page unloads
+  return <SaveTrackerContext.Provider value={tracker}>{editor}</SaveTrackerContext.Provider>;
 }
 
 function AddButton(props: { onClick: () => void; children: ReactNode }) {
