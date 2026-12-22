@@ -330,7 +330,7 @@ def test_wrong_answer_resumes_track_paused_by_buzz():
     assert (g.state.audio.action, g.state.audio.seq) == ("resume", seq + 1)
 
 
-def test_second_buzz_pauses_again_and_last_wrong_keeps_pause():
+def test_second_buzz_pauses_again_and_last_wrong_resumes_with_the_answer():
     g, _, (a, b) = _buzz_on_audio(teams=("А", "Б"))
     g.apply_admin(Judge(correct=False))
     g.apply_team(b, BuzzCmd())
@@ -338,14 +338,40 @@ def test_second_buzz_pauses_again_and_last_wrong_keeps_pause():
     seq = g.state.audio.seq
     g.apply_admin(Judge(correct=False))  # everyone is out: the answer is shown
     assert g.state.jeopardy.phase == "answer"
-    assert (g.state.audio.action, g.state.audio.seq) == ("pause", seq)
+    assert (g.state.audio.action, g.state.audio.seq) == ("resume", seq + 1)
 
 
-def test_correct_answer_keeps_pause():
+@pytest.mark.parametrize("cmd", [Judge(correct=True), Reveal()])
+def test_shown_answer_resumes_track_paused_by_buzz(cmd):
     g, _, _ = _buzz_on_audio()
+    seq = g.state.audio.seq
+    g.apply_admin(cmd)
+    assert g.state.jeopardy.phase == "answer"
+    assert (g.state.audio.action, g.state.audio.seq) == ("resume", seq + 1)
+
+
+def test_host_touched_audio_before_correct_answer_no_resume():
+    g, _, _ = _buzz_on_audio()
+    g.apply_admin(AudioControl(action="pause"))
     seq = g.state.audio.seq
     g.apply_admin(Judge(correct=True))
     assert (g.state.audio.action, g.state.audio.seq) == ("pause", seq)
+
+
+def test_reveal_after_everyone_is_wrong_on_a_stage_resumes_track():
+    clock = FakeClock()
+    question = q(1, media=AUDIO, stages=[StageData(text="подсказка", value=50)])
+    g = new_game(make_quiz([jeopardy_round(1, [("Музыка", [question])], buzzer_mode="instant")]), clock=clock)
+    a = g.join("А").team_id
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    g.apply_admin(OpenCell(question_id=1))
+    reveal(g, clock)
+    g.apply_team(a, BuzzCmd())
+    g.apply_admin(Judge(correct=False))  # the host picks: the next hint or the answer
+    assert (g.state.jeopardy.phase, g.state.audio.action) == ("question", "pause")
+    g.apply_admin(Reveal())
+    assert g.state.audio.action == "resume"
 
 
 def test_host_pause_before_buzz_stays_after_wrong():
@@ -391,14 +417,14 @@ def test_wrong_answer_without_audio_sends_nothing():
     assert (g.state.audio.action, g.state.audio.seq) == ("stop", seq)
 
 
-def test_deleting_team_after_correct_answer_keeps_pause():
+def test_deleting_team_after_correct_answer_leaves_the_sound_alone():
     g, _, (a, *_) = _buzz_on_audio()
     g.apply_admin(Judge(correct=True))
     seq = g.state.audio.seq
     g.apply_admin(DeleteTeam(team_id=a))
     j = g.state.jeopardy
     assert (j.phase, j.buttons) == ("answer", "closed")
-    assert (g.state.audio.action, g.state.audio.seq) == ("pause", seq)
+    assert (g.state.audio.action, g.state.audio.seq) == ("resume", seq)
 
 
 IMG1 = media_ref("c" * 32 + ".png", "image")

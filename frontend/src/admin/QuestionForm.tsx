@@ -17,11 +17,12 @@ import { useRef, useState } from "react";
 import { uploadMedia } from "../lib/api";
 import { nextStageValue } from "../lib/stages";
 import type { MediaKind, MediaRef, QuestionData, RoundData, StageData } from "../lib/types";
-import { AutoNumberInput, AutoTextarea, useDebouncedSave } from "./autosave";
+import { AutoNbspTextarea, AutoNumberInput, AutoTextarea, useDebouncedSave } from "./autosave";
 import { confirmDialog } from "./dialogs";
 import { notifyApiError } from "./notify";
 import type { Mutate } from "./QuizEditor";
 import { SectionLabel } from "./ui";
+import { useNbspField } from "./useNbspField";
 
 const MAX_OPTIONS = 4;
 const MAX_STAGES = 2; // with the question itself, three stages
@@ -82,6 +83,22 @@ function QuestionMedia({
       )}
     </Input.Wrapper>
   );
+}
+
+/** One answer option; the form keeps the list and saves it as a whole. */
+function OptionInput({
+  value,
+  placeholder,
+  onChange,
+  onBlur,
+}: {
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+}) {
+  const nbsp = useNbspField<HTMLInputElement>(value, onChange);
+  return <TextInput flex={1} placeholder={placeholder} {...nbsp} onBlur={onBlur} />;
 }
 
 const QUESTION_TYPES = [
@@ -169,8 +186,8 @@ export default function QuestionForm({
   };
 
   // Field helpers: each field saves itself while typed (see autosave.tsx). A new field built the same way autosaves too.
-  const textField = (label: string, key: "text" | "answer" | "bonus_answer" | "alt_answers", rows = 3, description?: string) => (
-    <AutoTextarea
+  const textField = (label: string, key: "text" | "answer" | "bonus_answer", rows = 3, description?: string) => (
+    <AutoNbspTextarea
       label={label}
       description={description}
       rows={rows}
@@ -230,7 +247,15 @@ export default function QuestionForm({
           ? "Необязательно, правильным считается отмеченный вариант. Если заполнить, экран покажет этот текст как ответ"
           : undefined,
       )}
-      {!isJeopardy && options.length === 0 && textField("Тоже засчитывать (по одному в строке)", "alt_answers", 3)}
+      {!isJeopardy && options.length === 0 && (
+        <AutoTextarea
+          label="Тоже засчитывать (по одному в строке)"
+          rows={3}
+          resize="vertical"
+          value={question.alt_answers}
+          onSave={(v) => patch({ alt_answers: v })}
+        />
+      )}
 
       <QuestionMedia
         label="Медиа (картинка или аудио)"
@@ -297,7 +322,7 @@ export default function QuestionForm({
                     ✕
                   </ActionIcon>
                 </Group>
-                <AutoTextarea
+                <AutoNbspTextarea
                   aria-label={`Подсказка ${i + 1}, текст`}
                   placeholder="Текст подсказки (необязательно, покажется на экране вместе с файлом)"
                   rows={2}
@@ -342,12 +367,11 @@ export default function QuestionForm({
                       saveOptions(options, i, true);
                     }}
                   />
-                  <TextInput
-                    flex={1}
+                  <OptionInput
                     value={opt}
                     placeholder={`Вариант ${String.fromCharCode(65 + i)}`}
-                    onChange={(e) => {
-                      const next = options.map((o, j) => (j === i ? e.currentTarget.value : o));
+                    onChange={(value) => {
+                      const next = options.map((o, j) => (j === i ? value : o));
                       setOptions(next);
                       saveOptions(next, correct);
                     }}

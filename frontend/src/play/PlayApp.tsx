@@ -155,9 +155,7 @@ export default function PlayApp() {
     body = (
       <Center>
         <div className="play-stack">
-          <div className="play-muted">
-            Тур {view.round.index + 1} из {view.round.total}
-          </div>
+          <div className="play-muted">Тур {view.round.index + 1}</div>
           <div className="play-title">{view.round.title}</div>
         </div>
       </Center>

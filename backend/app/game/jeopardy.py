@@ -62,12 +62,21 @@ def _stop_question(j: JeopardyState) -> None:
 
 def _show_answer(game: "Game", j: JeopardyState) -> None:
     """The question is over and its answer is on the screen. The answer's own media replaces the question's,
-    so it takes over the sound too; without it the question's sound is left as it is."""
+    so it takes over the sound too; without it the question's sound goes on, also from the pause a buzz has made."""
     j.phase = "answer"
     _stop_question(j)
     answer_media = current_question(game).answer_media
     if answer_media is not None:
         game.audio_for(answer_media)
+    else:
+        _resume_after_buzz(game, j)
+
+
+def _resume_after_buzz(game: "Game", j: JeopardyState) -> None:
+    """The track goes on from where the buzz paused it, unless the host touched the sound since."""
+    paused_seq, j.buzz_pause_seq = j.buzz_pause_seq, None
+    if paused_seq is not None and paused_seq == game.state.audio.seq:
+        game.set_audio("resume")
 
 
 def _start_question(game: "Game", j: JeopardyState, at: float) -> None:
@@ -87,7 +96,6 @@ def _start_question(game: "Game", j: JeopardyState, at: float) -> None:
 
 def _after_wrong(game: "Game", j: JeopardyState) -> None:
     """Nobody is answering any more: either reopen buttons for the rest or end the question."""
-    paused_seq, j.buzz_pause_seq = j.buzz_pause_seq, None
     everyone_out = all(t.id in j.excluded for t in game.state.teams)
     if everyone_out and j.secret_recipient_id is None and _has_more_stages(game, j):
         # the stage is over, the question is not: the host shows the next hint or the answer
@@ -100,9 +108,7 @@ def _after_wrong(game: "Game", j: JeopardyState) -> None:
         j.bar_ends_at = None
         j.buzzes = []
         j.lockouts = {}
-        if paused_seq is not None and paused_seq == game.state.audio.seq:
-            # the rest listen on from where the buzz paused the track, unless the host touched the sound since
-            game.set_audio("resume")
+        _resume_after_buzz(game, j)
         if game.current_round().typewriter and j.stage == 0:
             # printing goes on from where the accepted buzz froze it (secrets never get here)
             j.typing_since = game.now()

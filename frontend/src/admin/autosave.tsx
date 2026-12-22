@@ -14,6 +14,7 @@ import {
   type TextInputProps,
 } from "@mantine/core";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useNbspField } from "./useNbspField";
 import { Debouncer, saveLabel, type SaveFn, type SaveState } from "./saving";
 
 /** The editor's view of all fields: which of them wait for their timer, and how to flush them all when the page goes. */
@@ -125,6 +126,17 @@ export function AutoTextarea({
       onBlur={field.onBlur}
     />
   );
+}
+
+/** A textarea for a text the screen shows: it also takes non-breaking spaces. */
+export function AutoNbspTextarea({
+  value,
+  onSave,
+  ...props
+}: Omit<TextareaProps, Controlled> & { value: string; onSave: SaveFn<string> }) {
+  const field = useAutosaveField(value, onSave);
+  const nbsp = useNbspField<HTMLTextAreaElement>(field.value, field.onChange);
+  return <Textarea {...props} {...nbsp} onFocus={field.onFocus} onBlur={field.onBlur} />;
 }
 
 export function AutoTextInput({

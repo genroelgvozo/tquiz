@@ -605,7 +605,7 @@
   gap: 2vh;
 }
 
-/* with the join QR on, the question's column ends before it: the picture, the answer line, the timer and «Отвечает»
+/* with the join QR on, the question's column ends before it: the picture, the answer line, the timer and «Отвечают»
    stay clear of the corner (the scene's own padding is 4vw) */
 .scr-qr-on .scr-q-body {
   margin-right: calc(var(--qr-room-x) - 4vw);
@@ -706,15 +706,12 @@
 }
 
 /*
- * Widths in em, not px: the font grows with the screen, so the columns grow with it. A round's column is just wide
- * enough for a 4-digit score and its two-line title, narrower when there are many rounds; the name takes the rest, up to
- * 20em, so a long name is cut only when the table already spans 86vw.
+ * Column widths follow the content: the name is as wide as the longest one, up to 9em, and the rounds' titles share
+ * the rest, in up to four lines. Sizes in em, not px: the font grows with the screen, so the columns grow with it.
  */
 .scr-standings {
-  --round-w: clamp(3.2em, calc(14em / var(--rounds, 6)), 4.4em);
   border-collapse: collapse;
-  width: min(86vw, calc(1.5em + var(--rounds, 6) * var(--round-w) + 4.5em + 20em));
-  table-layout: fixed;
+  max-width: 90vw;
   font-size: 1.5em;
 }
 
@@ -733,28 +730,30 @@
 .scr-standings th {
   color: var(--text);
   font-weight: 400;
+  vertical-align: bottom;
 }
 
 .scr-standings th .label {
-  font-size: 0.7em;
+  font-size: 0.65em;
 }
 
 .scr-standings th.round {
   white-space: normal;
-  overflow: hidden;
 }
 
 .scr-standings th.round .clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  max-width: 9em;
+  margin-left: auto;
+  hyphens: auto;
 }
 
-.scr-standings th.round,
+/* room for a 4-digit score */
 .scr-standings td.round {
-  width: var(--round-w);
+  min-width: 3.2em;
 }
 
 /* «идёт»: the free-input round being played, its score hidden until it closes */
@@ -764,7 +763,7 @@
 
 .scr-standings th.total,
 .scr-standings td.total {
-  width: 4.5em;
+  padding-left: 1em;
 }
 
 .scr-standings .n {
@@ -775,7 +774,10 @@
 
 .scr-standings .name {
   text-align: left;
-  max-width: 0;
+}
+
+.scr-standings .name div {
+  max-width: 9em;
   overflow: hidden;
   text-overflow: ellipsis;
 }

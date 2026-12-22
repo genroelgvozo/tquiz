@@ -19,16 +19,14 @@ export default function StandingsTable({
   return (
     <div className="scr-center">
       <div className="scr-h2 scr-muted">{title}</div>
-      <table className="scr-standings" style={{ "--rounds": Math.max(standings.columns.length, 1) } as React.CSSProperties}>
+      <table className="scr-standings">
         <thead>
           <tr>
             <th className="n" />
             <th className="name" />
             {standings.columns.map((c) => (
               <th key={c.index} className="round" title={c.title}>
-                <span className="label clamp">
-                  {c.index + 1}. {c.title}
-                </span>
+                <span className="label clamp">{c.title}</span>
               </th>
             ))}
             <th className="total">
@@ -40,7 +38,9 @@ export default function StandingsTable({
           {standings.rows.map((r, i) => (
             <motion.tr key={r.team_id} variants={variants.standingsRow} custom={startDelay + i * ROW_STEP_S} className={highlightLeaders && leaders.includes(r.team_id) ? "first" : ""}>
               <td className="n">{ranks[i]}</td>
-              <td className="name">{r.name}</td>
+              <td className="name">
+                <div>{r.name}</div>
+              </td>
               {standings.columns.map((c, ci) => {
                 const cell = roundCell(c, r.rounds[ci]);
                 return (
