@@ -463,6 +463,7 @@ def test_standings_during_free_round_hide_its_score():
         assert [(c.closed, c.current) for c in st.columns] == [(True, False), (True, False), (False, True)]
         assert all(r.rounds[2] is None for r in st.rows)
         assert [(r.team_id, r.total) for r in st.rows] == [(hedgehogs, 200), (cats, 1)]
+    assert all(team_view(g, t.id).score is None for t in g.state.teams)
     g.apply_admin(FinishGame())
     st = screen_view(g, "u").standings
     assert [(r.team_id, r.rounds[2], r.total) for r in st.rows] == [(cats, 500, 501), (hedgehogs, 1, 201)]
