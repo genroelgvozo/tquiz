@@ -1,7 +1,7 @@
 import { Alert, Stack, Text } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useServerClock } from "../../lib/clock";
-import { mediaOnScreen, stageLabel } from "../../lib/stages";
+import { mediaOnScreen, stageLabel, stageText } from "../../lib/stages";
 import { typedChars } from "../../lib/typing";
 import type { QuestionData, TypingView } from "../../lib/types";
 import { AudioControls, MediaPreview, PrintingQuestionBox, QuestionBox } from "./common";
@@ -36,6 +36,8 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
   const answer = current.answer || "—";
   // the same media as on the screen: the answer's own one replaces the question's once the answer is shown
   const media = mediaOnScreen(current, j.stage, j.phase === "answer");
+  // the open hint's text, as the screen shows it
+  const hint = stageText(current, j.stage).trim();
   const firstAt = j.buzzes[0]?.at ?? 0;
 
   let status: ReactNode = null;
@@ -82,6 +84,11 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
         <PrintingQuestionBox text={current.text} answer={answer} typing={typing} now={now} />
       ) : (
         <QuestionBox text={current.text} answer={answer} typed={typing ? typedChars(typing, now(), current.text.length) : undefined} />
+      )}
+      {hint && (
+        <Text fz="lg" style={{ whiteSpace: "pre-wrap" }}>
+          <b>Подсказка {j.stage}:</b> {hint}
+        </Text>
       )}
       <MediaPreview media={media} />
       {media?.kind === "audio" && <AudioControls send={send} />}

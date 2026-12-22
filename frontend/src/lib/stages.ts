@@ -15,6 +15,11 @@ export function stageMedia(q: Pick<QuestionData, "media" | "stages">, stage: num
   return stage === 0 ? q.media : q.stages[stage - 1].media;
 }
 
+/** The text of a hint stage; the question itself (stage 0) has none. */
+export function stageText(q: Pick<QuestionData, "stages">, stage: number): string {
+  return stage === 0 ? "" : q.stages[stage - 1].text;
+}
+
 /** What the hall screen shows: the answer's own media once the answer is shown, else the stage's (as the server picks it). */
 export function mediaOnScreen(
   q: Pick<QuestionData, "media" | "stages" | "answer_media">,
@@ -30,9 +35,9 @@ export function nextStageValue(q: Pick<QuestionData, "value" | "stages">): numbe
   return Math.floor(last / 2);
 }
 
-/** «Кино · 200 · подсказка 2 из 3», as the server titles the question; «Кино · 300» without stages. */
+/** «Кино · 200 · подсказка 1 из 2» on a hint, as the server titles the question; «Кино · 300» on the question itself:
+ * it is not a hint, hints are numbered from 1. */
 export function stageLabel(category: string, q: Pick<QuestionData, "value" | "stages" | "is_secret">, stage: number): string {
   const label = `${category} · ${stageValue(q, stage)}`;
-  const count = stageCount(q);
-  return count > 1 ? `${label} · подсказка ${stage + 1} из ${count}` : label;
+  return stage > 0 ? `${label} · подсказка ${stage} из ${stageCount(q) - 1}` : label;
 }

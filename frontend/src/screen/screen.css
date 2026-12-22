@@ -494,6 +494,16 @@
   visibility: hidden;
 }
 
+/* the text of the open hint of a jeopardy question, marked off from the question by the accent line */
+.scr-q-hint {
+  font-size: 1.6em;
+  line-height: 1.3;
+  max-width: 90%;
+  white-space: pre-wrap;
+  padding-left: 0.6em;
+  border-left: 0.15em solid var(--accent);
+}
+
 .scr-q-image {
   flex: 1;
   min-height: 0;

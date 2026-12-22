@@ -130,7 +130,12 @@ export default function QuestionForm({
     latestStages.current = next;
     setStages(next);
     return patch({
-      stages: next.map((s) => ({ media_filename: s.media?.filename ?? null, media_kind: s.media?.kind ?? null, value: s.value })),
+      stages: next.map((s) => ({
+        media_filename: s.media?.filename ?? null,
+        media_kind: s.media?.kind ?? null,
+        text: s.text,
+        value: s.value,
+      })),
     });
   };
   const changeStage = (i: number, change: Partial<StageData>) =>
@@ -247,7 +252,7 @@ export default function QuestionForm({
               <Stack key={`${stages.length}-${i}`} gap="xs">
                 <Group gap="xs" align="end">
                   <NumberInput
-                    label={`Подсказка ${i + 2}, стоимость`}
+                    label={`Подсказка ${i + 1}, стоимость`}
                     w={180}
                     defaultValue={stage.value}
                     onBlur={(e) => {
@@ -262,6 +267,11 @@ export default function QuestionForm({
                       </Button>
                     )}
                   </FileButton>
+                  {stage.media && (
+                    <Button variant="default" onClick={() => changeStage(i, { media: null })}>
+                      Убрать файл
+                    </Button>
+                  )}
                   <ActionIcon
                     variant="subtle"
                     color="gray"
@@ -272,6 +282,14 @@ export default function QuestionForm({
                     ✕
                   </ActionIcon>
                 </Group>
+                <Textarea
+                  aria-label={`Подсказка ${i + 1}, текст`}
+                  placeholder="Текст подсказки (необязательно, покажется на экране вместе с файлом)"
+                  rows={2}
+                  resize="vertical"
+                  defaultValue={stage.text}
+                  onBlur={(e) => e.target.value !== stage.text && changeStage(i, { text: e.target.value })}
+                />
                 {stage.media && <MediaThumb media={stage.media} />}
               </Stack>
             ))}
@@ -283,7 +301,7 @@ export default function QuestionForm({
                   onClick={() => {
                     const current = latestStages.current;
                     if (current.length >= MAX_STAGES) return; // a second click before the re-render
-                    saveStages([...current, { media: null, value: nextStageValue({ value: question.value, stages: current }) }]);
+                    saveStages([...current, { media: null, text: "", value: nextStageValue({ value: question.value, stages: current }) }]);
                   }}
                 >
                   + подсказка
