@@ -36,7 +36,11 @@ export default function AnswerCards({ view, send, questionIndex }: PanelProps & 
                 <Text fw={700} truncate>
                   {t.name}
                 </Text>
-                {a?.stake && <Badge color="yellow">ставка</Badge>}
+                {a?.stake && (
+                  <Badge color="yellow" flex="none">
+                    ставка
+                  </Badge>
+                )}
               </Group>
               {answered ? (
                 <>
@@ -59,13 +63,13 @@ export default function AnswerCards({ view, send, questionIndex }: PanelProps & 
                   {withBonusMark && (
                     // «бонус ?» until the host decides: an undecided bonus gives nothing, like ✗, but does not look decided
                     <Group gap="xs" wrap="nowrap">
-                      <Text fz="sm" w={64} flex="none" c={bm === null ? "dimmed" : bm ? "green.8" : "red.8"}>
+                      <Text fz="sm" flex={1} miw={0} truncate c={bm === null ? "dimmed" : bm ? "green.8" : "red.8"}>
                         {bonusLabel(bm)}
                       </Text>
                       <Button
-                        flex={1}
+                        flex="none"
                         h={32}
-                        px="xs"
+                        px={8}
                         color="green"
                         variant={bm === true ? "filled" : "default"}
                         onClick={() => send(markCommand(q.id, t.id, a, bm, true, "bonus"))}
@@ -73,9 +77,9 @@ export default function AnswerCards({ view, send, questionIndex }: PanelProps & 
                         ✓ +{q.bonus}
                       </Button>
                       <Button
-                        flex={1}
+                        flex="none"
                         h={32}
-                        px="xs"
+                        px={8}
                         color="red"
                         variant={bm === false ? "filled" : "default"}
                         onClick={() => send(markCommand(q.id, t.id, a, bm, false, "bonus"))}
