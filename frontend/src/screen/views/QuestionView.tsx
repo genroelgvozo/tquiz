@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { ScreenQuestion, TypingView } from "../../lib/types";
 import { partDelays, variants } from "../motion";
 import type { Entrance } from "../scene";
@@ -17,6 +17,26 @@ function Options({ options, highlight }: { options: string[]; highlight: number 
         </li>
       ))}
     </ol>
+  );
+}
+
+/** A picture that fades in once loaded (a cached one is there at once), so a slow file never pops in half drawn. */
+function FadeInImage({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState(false);
+  // a picture from the cache may be complete before React sees its load event
+  const ref = useCallback((img: HTMLImageElement | null) => {
+    if (img?.complete && img.naturalWidth > 0) setLoaded(true);
+  }, []);
+  return (
+    <motion.img
+      ref={ref}
+      src={src}
+      alt=""
+      onLoad={() => setLoaded(true)}
+      initial={false}
+      animate={{ opacity: loaded ? 1 : 0 }}
+      transition={{ duration: loaded ? 0.3 : 0 }}
+    />
   );
 }
 
@@ -49,13 +69,21 @@ export function QuestionBody({
       >
         {typing && now ? <TypedText text={q.text ?? ""} typing={typing} now={now} /> : q.text}
       </motion.div>
-      {/* keyed by the file: the next hint stage of a jeopardy question slides its media in instead of the last one */}
+      {/*
+        A picture gets a slot of its own: all the room the text, options and answer leave, there before the file loads.
+        So the answer's picture, which comes with the answer, never moves the answer line. Inside, keyed by the file: the
+        next hint stage of a jeopardy question (or the answer) slides its picture in instead of the last one.
+      */}
+      {q.media?.kind === "image" && (
+        <div className="scr-q-media">
+          <AnimatePresence initial={false} mode="wait">
+            <motion.div key={q.media.url} className="scr-q-image" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
+              <FadeInImage src={q.media.url} />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      )}
       <AnimatePresence initial={false} mode="wait">
-        {q.media?.kind === "image" && (
-          <motion.div key={q.media.url} className="scr-q-image" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
-            <img src={q.media.url} alt="" />
-          </motion.div>
-        )}
         {q.media?.kind === "audio" && (
           <motion.div key={q.media.url} className="scr-q-audio" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
             ♪
