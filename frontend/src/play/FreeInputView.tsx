@@ -116,11 +116,12 @@ export default function FreeInputView({
         <label className={`play-toggle ${draft.stake ? "on" : ""}`}>
           <input
             type="checkbox"
+            role="switch"
             checked={draft.stake}
             disabled={locked}
             onChange={(e) => push({ ...draft, stake: e.target.checked })}
           />
-          <span className="switch" />
+          <span className="switch" aria-hidden="true" />
           {stakeLabel(free.nominal)}
         </label>
       )}
