@@ -372,7 +372,7 @@ export type ServerMessage<V> =
   | { type: "need_join"; theme?: Theme }
   | { type: "no_game" }
   | { type: "joined"; token: string }
-  | { type: "pending" }
+  | { type: "pending"; team_name?: string }
   | { type: "rejected" }
   | { type: "kicked" }
   | { type: "pong" };
@@ -425,5 +425,6 @@ export type AdminCommand =
 
 export type TeamCommand =
   | { type: "join"; name: string }
+  | { type: "cancel_join" }
   | { type: "buzz" }
   | { type: "answer"; question_id: number; text: string; option: number | null; extra: string; stake: boolean };

@@ -292,7 +292,7 @@ class Hub:
             await self._send(ws, {"type": "joined", "token": result.token})
         else:
             self.pending[result.request_id] = ws
-            await self._send(ws, {"type": "pending"})
+            await self._send(ws, {"type": "pending", "team_name": game.team(result.team_id).name})
         self._save()
         await self._broadcast()
 

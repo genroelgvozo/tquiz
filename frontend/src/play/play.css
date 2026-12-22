@@ -64,6 +64,7 @@
 .play-title {
   font-size: 22px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .play-muted {
@@ -124,6 +125,12 @@
   padding: 13px;
   font-weight: 700;
   font-size: 17px;
+}
+
+.play-btn.secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
 }
 
 .play-btn:disabled {

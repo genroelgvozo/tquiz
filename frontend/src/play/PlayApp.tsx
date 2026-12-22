@@ -9,7 +9,7 @@ import JoinView from "./JoinView";
 import "./play.css";
 import { loadToken, saveToken } from "./storage";
 
-type Mode = "connecting" | "no_game" | "need_join" | "pending" | "kicked" | "playing";
+type Mode = "connecting" | "no_game" | "need_join" | "pending" | "rejected" | "kicked" | "playing";
 
 export default function PlayApp() {
   const [token, setToken] = useState(loadToken);
@@ -17,6 +17,8 @@ export default function PlayApp() {
   const [view, setView] = useState<TeamView | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
+  // the name this phone asked for: the waiting and the rejected screens speak about it
+  const [joinName, setJoinName] = useState("");
 
   const onMessage = useCallback((m: ServerMessage<TeamView>) => {
     switch (m.type) {
@@ -35,7 +37,8 @@ export default function PlayApp() {
       case "need_join":
         saveToken("");
         setTheme(m.theme ?? DEFAULT_THEME);
-        setMode((prev) => (prev === "kicked" ? prev : "need_join"));
+        // a reconnect must not hide why this phone is out of the game
+        setMode((prev) => (prev === "kicked" || prev === "rejected" ? prev : "need_join"));
         break;
       case "joined":
         saveToken(m.token);
@@ -43,11 +46,12 @@ export default function PlayApp() {
         setMessage(null);
         break;
       case "pending":
+        if (m.team_name) setJoinName(m.team_name);
         setMode("pending");
         break;
       case "rejected":
-        setMode("need_join");
-        setMessage("Ведущий не подтвердил вход");
+        setMode("rejected");
+        setMessage(null);
         break;
       case "kicked":
         saveToken("");
@@ -96,9 +100,49 @@ export default function PlayApp() {
   } else if (mode === "no_game") {
     body = <Center>Игра ещё не началась</Center>;
   } else if (mode === "need_join") {
-    body = <JoinView message={message} onJoin={(name) => send({ type: "join", name })} />;
+    body = (
+      <JoinView
+        message={message}
+        onJoin={(name) => {
+          setJoinName(name);
+          setMessage(null);
+          send({ type: "join", name });
+        }}
+      />
+    );
   } else if (mode === "pending") {
-    body = <Center>Ждём подтверждения ведущего…</Center>;
+    body = (
+      <Center>
+        <div className="play-stack">
+          <div className="play-title">Команда «{joinName}» уже в игре</div>
+          <div className="play-muted">Чтобы играть с этого телефона, ведущий должен его пустить. Ждём…</div>
+          <button
+            className="play-btn secondary"
+            onClick={() => {
+              // withdraws the request from the host's console; the server answers with the name form
+              send({ type: "cancel_join" });
+              setMode("need_join");
+            }}
+          >
+            Другое имя
+          </button>
+        </div>
+      </Center>
+    );
+  } else if (mode === "rejected") {
+    body = (
+      <Center>
+        <div className="play-stack">
+          <div className="play-title">Ведущий не пустил этот телефон</div>
+          <div className="play-muted">
+            Название «{joinName}» занято командой, которая уже играет. Выберите другое название.
+          </div>
+          <button className="play-btn" onClick={() => setMode("need_join")}>
+            Другое имя
+          </button>
+        </div>
+      </Center>
+    );
   } else if (mode === "connecting" || !view) {
     body = <Center>Подключаемся…</Center>;
   } else if (view.stage === "lobby") {

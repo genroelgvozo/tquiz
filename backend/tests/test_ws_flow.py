@@ -164,7 +164,8 @@ def _pending_rejoin(admin_client, adm, old, new):
     recv_until(old, "joined")
     recv_until(new, "need_join")
     new.send_json({"type": "join", "name": "а"})
-    recv_until(new, "pending")
+    # the team's own spelling, so the waiting phone names the team as everyone sees it
+    assert recv_until(new, "pending")["team_name"] == "А"
     return wait_view(adm, lambda v: v["state"]["rejoin_requests"])
 
 
