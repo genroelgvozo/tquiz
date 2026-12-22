@@ -157,8 +157,23 @@ test("stepConfirm: close_game", () => {
   });
 });
 
-test("stepConfirm: start_game and start_round are null", () => {
-  assert.equal(stepConfirm(view({ stage: "lobby" }), "start_game"), null);
+test("stepConfirm: start_game names the teams that joined", () => {
+  assert.deepEqual(stepConfirm(view({ stage: "lobby" }), "start_game"), {
+    title: "Начать игру?",
+    message: "Подключилось команд: 3 (Котики, Бобры, Совы).",
+    confirmLabel: "Старт",
+  });
+  const empty = view({ stage: "lobby" });
+  empty.state.teams = [];
+  assert.deepEqual(stepConfirm(empty, "start_game"), {
+    title: "Начать игру без команд?",
+    message: "Ещё ни одна команда не подключилась.",
+    confirmLabel: "Старт",
+    danger: true,
+  });
+});
+
+test("stepConfirm: start_round is null", () => {
   assert.equal(stepConfirm(view({ stage: "intro", round_index: 0 }), "start_round"), null);
 });
 

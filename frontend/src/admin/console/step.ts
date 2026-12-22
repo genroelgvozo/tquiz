@@ -264,7 +264,12 @@ function unfinishedMessage(unchecked: number, question: string): string {
 export function stepConfirm(view: AdminView, action: StepAction): ConfirmSpec | null {
   const st = view.state;
   switch (action) {
-    case "start_game":
+    case "start_game": {
+      const teams = st.teams;
+      return teams.length === 0
+        ? { title: "Начать игру без команд?", message: "Ещё ни одна команда не подключилась.", confirmLabel: "Старт", danger: true }
+        : { title: "Начать игру?", message: `Подключилось команд: ${teams.length} (${teams.map((t) => t.name).join(", ")}).`, confirmLabel: "Старт" };
+    }
     case "start_round":
       return null;
     case "next_round": {
