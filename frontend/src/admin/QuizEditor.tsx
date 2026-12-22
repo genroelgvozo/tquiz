@@ -5,6 +5,7 @@ import {
   Badge,
   Box,
   Button,
+  Divider,
   Fieldset,
   FileButton,
   Grid,
@@ -14,13 +15,13 @@ import {
   ScrollArea,
   Stack,
   Text,
-  TextInput,
 } from "@mantine/core";
 import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
-import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, uploadMedia } from "../lib/api";
 import type { EditorPayload, QuestionData, RoundData } from "../lib/types";
+import { AutoTextInput, SaveIndicator, SaveTrackerContext, type SaveTracker } from "./autosave";
 import { confirmDialog, newRoundDialog, promptDialog } from "./dialogs";
 import { notifyApiError, notifyError } from "./notify";
 import QuestionForm from "./QuestionForm";
@@ -29,6 +30,7 @@ import { moveItem } from "./reorder";
 import QuizAppearance from "./QuizAppearance";
 import RoundSettings from "./RoundSettings";
 import { ROUND_KINDS } from "./roundKinds";
+import { INITIAL_SAVE_STATE, saveReducer } from "./saving";
 import { startGame } from "./startGame";
 import { SectionLabel } from "./ui";
 
@@ -72,15 +74,70 @@ export default function QuizEditor() {
   }, [quizId]);
   useEffect(load, [load]);
 
-  const mutate: Mutate = useCallback(async (method, path, body) => {
-    try {
-      const p = await api<EditorPayload>(method, path, body);
-      setPayload(p);
-      return true;
-    } catch (e) {
-      notifyApiError(e, "Ошибка сохранения");
-      return false;
-    }
+  const [saveState, dispatchSave] = useReducer(saveReducer, INITIAL_SAVE_STATE);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const unloading = useRef(false);
+
+  /**
+   * Every change goes through here, one request at a time: the server's answers arrive in the order the
+   * changes were made, so an older payload never replaces a newer one. Returns the new payload, null on error.
+   */
+  const request = useCallback(
+    (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown, fallback = "Ошибка сохранения") => {
+      const run = async (): Promise<EditorPayload | null> => {
+        dispatchSave({ type: "sent" });
+        try {
+          const p = await api<EditorPayload>(method, path, body, { keepalive: unloading.current });
+          setPayload(p);
+          dispatchSave({ type: "done", ok: true });
+          return p;
+        } catch (e) {
+          notifyApiError(e, fallback);
+          dispatchSave({ type: "done", ok: false });
+          return null;
+        }
+      };
+      // the page is going away: no waiting in the queue, the request has to start now
+      if (unloading.current) return run();
+      const result = queue.current.then(run);
+      queue.current = result;
+      return result;
+    },
+    [],
+  );
+
+  const mutate: Mutate = useCallback(
+    async (method, path, body) => (await request(method, path, body)) !== null,
+    [request],
+  );
+
+  // fields report the edits waiting for their timer and flush them when the page unloads
+  const waiting = useRef(new Set<object>());
+  const flushes = useRef(new Set<() => void>());
+  const tracker = useMemo<SaveTracker>(
+    () => ({
+      setWaiting(key, isWaiting) {
+        const set = waiting.current;
+        const before = set.size;
+        if (isWaiting) set.add(key);
+        else set.delete(key);
+        if (set.size !== before) dispatchSave({ type: "waiting", count: set.size });
+      },
+      register(flush) {
+        flushes.current.add(flush);
+        return () => flushes.current.delete(flush);
+      },
+    }),
+    [],
+  );
+  useEffect(() => {
+    const onHide = () => {
+      unloading.current = true;
+      for (const flush of flushes.current) flush();
+      unloading.current = false;
+    };
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
   }, []);
 
   /** Drag and drop of a free-input question: the list shows the new order at once, the server's answer replaces it. */
@@ -104,15 +161,27 @@ export default function QuizEditor() {
     selection?.kind === "round" ? quiz.rounds.find((r) => r.id === selection.id) : undefined;
   let selectedQuestion: QuestionData | undefined;
   let questionRound: RoundData | undefined;
+  // the form panel's caption: where the selected item is
+  let panelTitle = "";
+  if (selectedRound) panelTitle = `Тур ${quiz.rounds.indexOf(selectedRound) + 1} · ${ROUND_KINDS[selectedRound.kind].title}`;
   if (selection?.kind === "question") {
-    for (const r of quiz.rounds) {
-      const all = r.kind === "jeopardy" ? r.categories.flatMap((c) => c.questions) : r.questions;
-      const found = all.find((q) => q.id === selection.id);
-      if (found) {
-        selectedQuestion = found;
+    quiz.rounds.forEach((r, ri) => {
+      if (r.kind === "jeopardy") {
+        for (const c of r.categories) {
+          const found = c.questions.find((q) => q.id === selection.id);
+          if (!found) continue;
+          selectedQuestion = found;
+          questionRound = r;
+          panelTitle = `Тур ${ri + 1} · ${c.name || "Без названия"} · ${found.value}`;
+        }
+      } else {
+        const qi = r.questions.findIndex((q) => q.id === selection.id);
+        if (qi < 0) return;
+        selectedQuestion = r.questions[qi];
         questionRound = r;
+        panelTitle = `Тур ${ri + 1} · вопрос ${qi + 1}`;
       }
-    }
+    });
   }
 
   const addRound = async () => {
@@ -144,18 +213,11 @@ export default function QuizEditor() {
     const before = new Set(
       (round.kind === "jeopardy" ? round.categories.flatMap((c) => c.questions) : round.questions).map((q) => q.id),
     );
-    try {
-      const p = await api<EditorPayload>("POST", `/api/rounds/${round.id}/questions`, {
-        category_id: categoryId ?? null,
-      });
-      setPayload(p);
-      const r = p.quiz.rounds.find((x) => x.id === round.id);
-      const all = r ? (r.kind === "jeopardy" ? r.categories.flatMap((c) => c.questions) : r.questions) : [];
-      const created = all.find((q) => !before.has(q.id));
-      if (created) setSelection({ kind: "question", id: created.id });
-    } catch (e) {
-      notifyApiError(e, "Ошибка");
-    }
+    const p = await request("POST", `/api/rounds/${round.id}/questions`, { category_id: categoryId ?? null }, "Ошибка");
+    const r = p?.quiz.rounds.find((x) => x.id === round.id);
+    const all = r ? (r.kind === "jeopardy" ? r.categories.flatMap((c) => c.questions) : r.questions) : [];
+    const created = all.find((q) => !before.has(q.id));
+    if (created) setSelection({ kind: "question", id: created.id });
   };
 
   const uploadLogo = async (file: File | null) => {
@@ -181,6 +243,7 @@ export default function QuizEditor() {
   };
 
   return (
+    <SaveTrackerContext.Provider value={tracker}>
     <Stack>
       {locked && (
         <Alert color="yellow" variant="light">
@@ -190,18 +253,15 @@ export default function QuizEditor() {
 
       <Group wrap="nowrap">
         <Avatar src={quiz.logo?.url} size={40} />
-        <TextInput
-          key={quiz.title}
+        <AutoTextInput
           flex={1}
           miw={120}
           size="md"
           disabled={locked}
-          defaultValue={quiz.title}
+          value={quiz.title}
           styles={{ input: { fontSize: "var(--mantine-font-size-xl)", fontWeight: 700 } }}
-          onBlur={(e) => {
-            const title = e.target.value.trim();
-            if (title && title !== quiz.title) mutate("PATCH", `/api/quizzes/${quizId}`, { title });
-          }}
+          // a quiz always has a title: an empty field saves nothing and shows the saved one on blur
+          onSave={(v) => (v.trim() ? mutate("PATCH", `/api/quizzes/${quizId}`, { title: v.trim() }) : undefined)}
         />
         <FileButton accept="image/*" onChange={uploadLogo} disabled={locked}>
           {(props) => (
@@ -393,6 +453,11 @@ export default function QuizEditor() {
         <Grid.Col span={{ base: 12, md: 8 }} pos={{ base: "static", md: "sticky" }} top={FORM_TOP}>
           <Fieldset variant="unstyled" disabled={locked} m={0}>
             <Paper withBorder>
+              <Group justify="space-between" wrap="nowrap" px="md" py="xs">
+                <SectionLabel mb={0}>{panelTitle || "Редактор"}</SectionLabel>
+                <SaveIndicator state={saveState} />
+              </Group>
+              <Divider />
               {/* a new selection starts at the top of its form */}
               <ScrollArea.Autosize key={selection ? `${selection.kind}-${selection.id}` : "none"} mah={{ md: FORM_MAX_HEIGHT }}>
                 <Box p="md">
@@ -421,6 +486,7 @@ export default function QuizEditor() {
         </Grid.Col>
       </Grid>
     </Stack>
+    </SaveTrackerContext.Provider>
   );
 }
 

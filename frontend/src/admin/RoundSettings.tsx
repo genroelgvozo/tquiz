@@ -1,12 +1,11 @@
-import { Box, Button, Checkbox, Group, Input, NumberInput, Select, SimpleGrid, Stack, TextInput } from "@mantine/core";
-import { useState } from "react";
+import { Button, Checkbox, Group, Input, NumberInput, Select, SimpleGrid, Stack } from "@mantine/core";
 import type { RoundData } from "../lib/types";
+import { AutoNumberInput, AutoTextInput, useAutosaveField } from "./autosave";
 import { formatCellValues, parseCellValues } from "./cellValues";
 import { confirmDialog } from "./dialogs";
 import MediaField from "./MediaField";
 import { notifyError } from "./notify";
 import type { Mutate } from "./QuizEditor";
-import { ROUND_KINDS } from "./roundKinds";
 import { SectionLabel } from "./ui";
 
 const DISCUSS_PRESETS = [30, 60];
@@ -16,18 +15,16 @@ const BUZZER_MODES = [
   { value: "bar", label: "после полоски" },
 ];
 
-/** Number input that saves on blur; remounts when the saved value changes from outside. */
-function NumberField(props: { label?: string; value: number; min?: number; onSave: (v: number) => void }) {
+/** Whole number field that saves itself while typed; an empty field saves nothing. */
+function NumberField(props: { label?: string; value: number; min?: number; onSave: (v: number) => Promise<boolean> }) {
   return (
-    <NumberInput
+    <AutoNumberInput
       label={props.label}
       min={props.min ?? 0}
-      key={props.value}
-      defaultValue={props.value}
-      onBlur={(e) => {
-        const v = Number(e.currentTarget.value);
-        if (Number.isFinite(v) && v !== props.value) props.onSave(v);
-      }}
+      allowDecimal={false}
+      allowNegative={false}
+      value={props.value}
+      onSave={(v) => (typeof v === "number" ? props.onSave(v) : undefined)}
     />
   );
 }
@@ -37,24 +34,24 @@ function commonNominal(round: RoundData): number | null {
   return new Set(round.questions.map((q) => q.nominal)).size === 1 ? round.questions[0].nominal : null;
 }
 
-/** One nominal for every question of a free round. Empty while the questions differ; overwriting those asks first. */
+/**
+ * One nominal for every question of a free round. Empty while the questions differ: then overwriting them
+ * asks first, once the field is left; while they share one nominal the field saves itself like the others.
+ */
 function RoundNominalField({ round, mutate }: { round: RoundData; mutate: Mutate }) {
   const common = commonNominal(round);
-  const [value, setValue] = useState<string | number>(common ?? "");
-  const reset = () => setValue(common ?? "");
-
-  const save = async () => {
-    if (typeof value !== "number" || value === common) return reset();
-    if (common === null) {
-      const ok = await confirmDialog({
-        title: `Поставить номинал ${value} всем вопросам тура?`,
-        message: "Сейчас у вопросов тура разный номинал.",
-        confirmLabel: "Поставить",
-      });
-      if (!ok) return reset();
-    }
-    if (!(await mutate("POST", `/api/rounds/${round.id}/nominal`, { nominal: value }))) reset();
-  };
+  const field = useAutosaveField<number | string>(common ?? "", (value, final) => {
+    if (typeof value !== "number") return undefined;
+    const send = () => mutate("POST", `/api/rounds/${round.id}/nominal`, { nominal: value });
+    if (common !== null) return send();
+    if (!final) return undefined;
+    // a refusal counts as done: the field shows the saved state again
+    return confirmDialog({
+      title: `Поставить номинал ${value} всем вопросам тура?`,
+      message: "Сейчас у вопросов тура разный номинал.",
+      confirmLabel: "Поставить",
+    }).then((ok) => (ok ? send() : true));
+  });
 
   return (
     <NumberInput
@@ -64,9 +61,10 @@ function RoundNominalField({ round, mutate }: { round: RoundData; mutate: Mutate
       min={0}
       allowDecimal={false}
       allowNegative={false}
-      value={value}
-      onChange={setValue}
-      onBlur={save}
+      value={field.value}
+      onChange={field.onChange}
+      onFocus={field.onFocus}
+      onBlur={field.onBlur}
     />
   );
 }
@@ -89,15 +87,7 @@ export default function RoundSettings({
 
   return (
     <Stack>
-      <Box>
-        <SectionLabel>Тур · {ROUND_KINDS[round.kind].title}</SectionLabel>
-        <TextInput
-          label="Название"
-          key={round.title}
-          defaultValue={round.title}
-          onBlur={(e) => e.target.value !== round.title && patch({ title: e.target.value })}
-        />
-      </Box>
+      <AutoTextInput label="Название" value={round.title} onSave={(v) => patch({ title: v })} />
 
       {round.kind === "jeopardy" ? (
         <>
@@ -106,19 +96,15 @@ export default function RoundSettings({
             checked={round.minus_on_wrong}
             onChange={(e) => patch({ minus_on_wrong: e.currentTarget.checked })}
           />
-          <TextInput
+          <AutoTextInput
             label="Стоимости"
             description="Для новых тем"
-            key={formatCellValues(round.cell_values)}
-            defaultValue={formatCellValues(round.cell_values)}
-            onBlur={(e) => {
-              const v = parseCellValues(e.currentTarget.value);
-              if (v === null) {
-                e.currentTarget.value = formatCellValues(round.cell_values);
-                return notifyError("Стоимости — целые числа через пробел");
-              }
-              if (formatCellValues(v) !== formatCellValues(round.cell_values)) patch({ cell_values: v });
-              else e.currentTarget.value = formatCellValues(v);
+            value={formatCellValues(round.cell_values)}
+            onSave={(text, final) => {
+              const v = parseCellValues(text);
+              // left with a wrong list: the field shows the saved values again
+              if (v === null && final) notifyError("Стоимости — целые числа через пробел");
+              return v === null ? undefined : patch({ cell_values: v });
             }}
           />
           <SimpleGrid cols={2}>
@@ -166,8 +152,7 @@ export default function RoundSettings({
           </Input.Wrapper>
           <NumberField label="Ввод ответа, секунд" value={round.input_seconds} onSave={(v) => patch({ input_seconds: v })} />
           {round.questions.length > 0 && (
-            // remounts when the saved nominal changes, so the field shows the new value
-            <RoundNominalField key={commonNominal(round) ?? "mixed"} round={round} mutate={mutate} />
+            <RoundNominalField round={round} mutate={mutate} />
           )}
           <Checkbox
             label="Ставки (верно ×2, неверно −1 номинал)"

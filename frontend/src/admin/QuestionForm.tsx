@@ -6,18 +6,17 @@ import {
   Group,
   Image,
   Input,
-  NumberInput,
   Radio,
   Select,
   SimpleGrid,
   Stack,
-  Textarea,
   TextInput,
 } from "@mantine/core";
 import { useRef, useState } from "react";
 import { uploadMedia } from "../lib/api";
 import { nextStageValue } from "../lib/stages";
 import type { MediaKind, MediaRef, QuestionData, RoundData, StageData } from "../lib/types";
+import { AutoNumberInput, AutoTextarea, useDebouncedSave } from "./autosave";
 import { confirmDialog } from "./dialogs";
 import { notifyApiError } from "./notify";
 import type { Mutate } from "./QuizEditor";
@@ -144,42 +143,53 @@ export default function QuestionForm({
     }
   };
 
-  const saveOptions = (next: string[], nextCorrect: number | null) => {
+  // the options go as a whole list once it is valid (2–4, none empty): typing saves after a pause, a click at once
+  const optionsSaver = useDebouncedSave<{ options: string[]; correct: number | null }>(({ options: next, correct: nextCorrect }) => {
     const filled = next.map((o) => o.trim());
-    if (filled.length > 0 && (filled.length < 2 || filled.some((o) => !o))) return; // wait until valid
-    patch({ options: filled, correct_option: filled.length ? nextCorrect : null });
+    if (filled.length > 0 && (filled.length < 2 || filled.some((o) => !o))) return undefined; // wait until valid
+    return patch({ options: filled, correct_option: filled.length ? nextCorrect : null });
+  });
+  const saveOptions = (next: string[], nextCorrect: number | null, now = false) => {
+    optionsSaver.schedule({ options: next, correct: nextCorrect });
+    if (now) void optionsSaver.flush();
   };
 
-  const textField = (label: string, key: "text" | "answer" | "bonus_answer", rows = 3) => (
-    <Textarea
+  // Field helpers: each field saves itself while typed (see autosave.tsx). A new field built the same way autosaves too.
+  const textField = (label: string, key: "text" | "answer" | "bonus_answer", rows = 3, description?: string) => (
+    <AutoTextarea
       label={label}
+      description={description}
       rows={rows}
       resize="vertical"
-      defaultValue={question[key]}
-      onBlur={(e) => e.target.value !== question[key] && patch({ [key]: e.target.value })}
+      value={question[key]}
+      onSave={(v) => patch({ [key]: v })}
     />
   );
 
   const optionalNumber = (label: string, key: "discuss_seconds" | "input_seconds", fallback: number) => (
-    <NumberInput
+    <AutoNumberInput
       label={label}
       min={0}
+      max={3600}
+      clampBehavior="strict"
+      allowDecimal={false}
+      allowNegative={false}
       placeholder={`как в туре (${fallback})`}
-      defaultValue={question[key] ?? ""}
-      onBlur={(e) => {
-        const raw = e.currentTarget.value.trim();
-        const v = raw === "" ? null : Number(raw);
-        if (v !== question[key]) patch({ [key]: v });
-      }}
+      value={question[key] ?? ""}
+      // empty: as in the round
+      onSave={(v) => (typeof v === "number" ? patch({ [key]: v }) : v === "" ? patch({ [key]: null }) : undefined)}
     />
   );
 
   const integerField = (label: string, key: "value" | "nominal" | "bonus", min?: number) => (
-    <NumberInput
+    <AutoNumberInput
       label={label}
       min={min}
-      defaultValue={question[key]}
-      onBlur={(e) => Number(e.currentTarget.value) !== question[key] && patch({ [key]: Number(e.currentTarget.value) })}
+      allowDecimal={false}
+      allowNegative={min === undefined}
+      value={question[key]}
+      // an empty field saves nothing and shows the saved number again on blur
+      onSave={(v) => (typeof v === "number" ? patch({ [key]: v }) : undefined)}
     />
   );
 
@@ -229,14 +239,12 @@ export default function QuestionForm({
               // the count is in the key: after a removal the rows remount with fresh prices
               <Stack key={`${stages.length}-${i}`} gap="xs">
                 <Group gap="xs" align="end">
-                  <NumberInput
+                  <AutoNumberInput
                     label={`Подсказка ${i + 2}, стоимость`}
                     w={180}
-                    defaultValue={stage.value}
-                    onBlur={(e) => {
-                      const value = Number(e.currentTarget.value);
-                      if (value !== stage.value) changeStage(i, { value });
-                    }}
+                    allowDecimal={false}
+                    value={stage.value}
+                    onSave={(v) => (typeof v === "number" ? changeStage(i, { value: v }) : undefined)}
                   />
                   <FileButton accept={MEDIA_ACCEPT} onChange={(file) => onStageUpload(i, file)}>
                     {(props) => (
@@ -289,15 +297,19 @@ export default function QuestionForm({
                     checked={correct === i}
                     onChange={() => {
                       setCorrect(i);
-                      saveOptions(options, i);
+                      saveOptions(options, i, true);
                     }}
                   />
                   <TextInput
                     flex={1}
                     value={opt}
                     placeholder={`Вариант ${String.fromCharCode(65 + i)}`}
-                    onChange={(e) => setOptions(options.map((o, j) => (j === i ? e.currentTarget.value : o)))}
-                    onBlur={() => saveOptions(options, correct)}
+                    onChange={(e) => {
+                      const next = options.map((o, j) => (j === i ? e.currentTarget.value : o));
+                      setOptions(next);
+                      saveOptions(next, correct);
+                    }}
+                    onBlur={() => void optionsSaver.flush()}
                   />
                   <ActionIcon
                     variant="subtle"
@@ -309,7 +321,7 @@ export default function QuestionForm({
                       const nextCorrect = correct === null || correct === i ? null : correct > i ? correct - 1 : correct;
                       setOptions(next);
                       setCorrect(nextCorrect);
-                      if (next.length === 0 || next.length >= 2) saveOptions(next, nextCorrect);
+                      saveOptions(next, nextCorrect, true);
                     }}
                   >
                     ✕
