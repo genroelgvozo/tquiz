@@ -180,8 +180,10 @@ function freePlan(view: AdminView): ColumnPlan {
   const free = view.state.free;
   if (!free) return plan(placeholder(""));
   const last = freeTotal(view) - 1;
+  // Space walks the review: «Начать разбор» → «Показать ответ» → «Следующий вопрос →» → … and stops
+  // on «След. тур →» / «Завершить игру», which stay mouse only
   if (free.phase === "review") {
-    if (!free.answer_shown) return plan(slot(sendBtn("review_show_answer", "Показать ответ", { type: "review_show_answer" }, [], "main")));
+    if (!free.answer_shown) return plan(slot(sendBtn("review_show_answer", "Показать ответ", { type: "review_show_answer" }, ["space"], "main")));
     if (free.review_index < last) {
       const index = free.review_index + 1;
       return plan(slot(sendBtn(`review_goto:${index}`, "Следующий вопрос →", { type: "review_goto", index }, ["space"], "main")));
@@ -206,7 +208,8 @@ function freePlan(view: AdminView): ColumnPlan {
       const index = free.index + 1;
       return plan(slot({ key: `free_goto:${index}`, label: "Следующий вопрос →", run: { type: "free_goto", index }, keys: ["space"], tone: "main" }));
     }
-    return plan(slot(stepBtn("start_review", "Начать разбор")));
+    // the last question is over: starting the review asks nothing (see stepConfirm), so Space may press it
+    return plan(slot({ ...stepBtn("start_review", "Начать разбор"), keys: ["space"] }));
   }
   return plan(slot(sendBtn("timer_start", "▶ Запустить таймер", { type: "timer_start" }, ["space"], "main")));
 }
