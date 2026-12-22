@@ -45,8 +45,11 @@ def has_extra_field(question: QuestionData) -> bool:
 
 
 def premark_bonus(question: QuestionData, answer: Answer) -> bool | None:
-    """A text question has no separate field: its bonus waits for the host's ✓ and is ✗ until then."""
-    if not question.options or not answer.extra.strip():
+    """A text question has no separate field: its bonus stays undecided (None, no points) until the host's
+    ✓ or ✗. The console does not count that one as unchecked: the host gives it only where he sees it."""
+    if not question.options:
+        return None
+    if not answer.extra.strip():
         return False
     if question.bonus_answer.strip() and normalize_answer(answer.extra) == normalize_answer(question.bonus_answer):
         return True
@@ -339,11 +342,7 @@ def _submit(game: "Game", team_id: str, cmd: SubmitAnswer) -> None:
         else:
             changed = previous is None or previous.text != answer.text
         if changed:
-            bonus_marks = free.bonus_marks.setdefault(key, {})
-            mark = premark_bonus(question, answer)
-            if not question.options and bonus_marks.get(team_id) is True:
-                mark = None  # the host gave the bonus for the old text: the new one waits for a look, not a silent ✗
-            bonus_marks[team_id] = mark
+            free.bonus_marks.setdefault(key, {})[team_id] = premark_bonus(question, answer)
 
 
 HANDLERS: dict = {

@@ -336,10 +336,10 @@ def test_extra_dropped_without_extra_field():
     assert g.state.free.answers["1"][a].extra == "" and g.state.free.answers["2"][a].extra == ""
 
 
-def test_text_bonus_defaults_to_wrong_and_any_edit_resets_both():
+def test_text_bonus_defaults_to_undecided_and_any_edit_resets_both():
     g, clock, a, *_ = setup(questions=[q(1, answer="Пушкин", bonus=1, bonus_answer="1837")])
     g.apply_team(a, SubmitAnswer(text="Пушкин 1837"))
-    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (None, False)
+    assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (None, None)
     g.apply_admin(Mark(question_id=1, team_id=a, correct=True, text="Пушкин 1837"))
     g.apply_admin(Mark(question_id=1, team_id=a, correct=True, part="bonus", text="Пушкин 1837"))
     assert (g.state.free.marks["1"][a], g.state.free.bonus_marks["1"][a]) == (True, True)
@@ -388,11 +388,20 @@ def test_old_saved_free_state_loads_without_bonus_fields():
     assert state.bonus_marks == {} and state.answers["1"]["a"].extra == ""
 
 
-def test_text_edit_turns_a_given_bonus_into_unchecked():
+def test_text_edit_turns_any_bonus_mark_into_undecided():
     g, clock, a, b, c = setup(questions=[q(1, answer="Пушкин", bonus=1, bonus_answer="1837")])
     g.apply_team(a, SubmitAnswer(text="Пушкин 1837"))
     g.apply_team(b, SubmitAnswer(text="Пушкин"))
     g.apply_admin(Mark(question_id=1, team_id=a, correct=True, part="bonus", text="Пушкин 1837"))
+    g.apply_admin(Mark(question_id=1, team_id=b, correct=False, part="bonus", text="Пушкин"))
     g.apply_team(a, SubmitAnswer(text="Пушкин, 1837"))
     g.apply_team(b, SubmitAnswer(text="Пушкин!"))
-    assert g.state.free.bonus_marks["1"] == {a: None, b: False}
+    assert g.state.free.bonus_marks["1"] == {a: None, b: None}
+
+
+def test_undecided_text_bonus_gives_no_points():
+    g, clock, a, *_ = setup(questions=[q(1, answer="Пушкин", nominal=2, bonus=1, bonus_answer="1837")])
+    g.apply_team(a, SubmitAnswer(text="Пушкин 1837"))
+    g.apply_admin(Mark(question_id=1, team_id=a, correct=True, text="Пушкин 1837"))
+    assert g.state.free.bonus_marks["1"][a] is None
+    assert freeinput.round_points(g)[a] == 2

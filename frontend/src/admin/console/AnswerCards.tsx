@@ -1,5 +1,5 @@
 import { Badge, Button, Group, Paper, SimpleGrid, Stack, Text } from "@mantine/core";
-import { answerLabel, hasAnswer, markCommand } from "./check";
+import { answerLabel, bonusLabel, hasAnswer, markCommand, markLabels, owedMarks } from "./check";
 import type { PanelProps } from "./types";
 
 /** One card per team for a free-input question: its answer and ✓ / ✗ marks. */
@@ -21,7 +21,8 @@ export default function AnswerCards({ view, send, questionIndex }: PanelProps & 
         const answered = !!a && hasAnswer(a);
         const m = marks[t.id] ?? null;
         const bm = bonusMarks[t.id] ?? null;
-        const unmarked = answered && (m === null || (withBonusMark && bm === null));
+        const unmarked = answered && owedMarks(q, m, bm) > 0;
+        const labels = markLabels(q.nominal, !!a?.stake);
         return (
           <Paper
             key={t.id}
@@ -48,30 +49,38 @@ export default function AnswerCards({ view, send, questionIndex }: PanelProps & 
                     </Text>
                   )}
                   <Group grow gap="xs">
-                    <Button h={40} color="green" variant={m === true ? "filled" : "default"} onClick={() => send(markCommand(q.id, t.id, a, m, true))}>
-                      ✓
+                    <Button h={40} px="xs" color="green" variant={m === true ? "filled" : "default"} onClick={() => send(markCommand(q.id, t.id, a, m, true))}>
+                      {labels.ok}
                     </Button>
-                    <Button h={40} color="red" variant={m === false ? "filled" : "default"} onClick={() => send(markCommand(q.id, t.id, a, m, false))}>
-                      ✗
+                    <Button h={40} px="xs" color="red" variant={m === false ? "filled" : "default"} onClick={() => send(markCommand(q.id, t.id, a, m, false))}>
+                      {labels.no}
                     </Button>
                   </Group>
                   {withBonusMark && (
-                    <Group grow gap="xs">
+                    // «бонус ?» until the host decides: an undecided bonus gives nothing, like ✗, but does not look decided
+                    <Group gap="xs" wrap="nowrap">
+                      <Text fz="sm" w={64} flex="none" c={bm === null ? "dimmed" : bm ? "green.8" : "red.8"}>
+                        {bonusLabel(bm)}
+                      </Text>
                       <Button
+                        flex={1}
                         h={32}
+                        px="xs"
                         color="green"
                         variant={bm === true ? "filled" : "default"}
                         onClick={() => send(markCommand(q.id, t.id, a, bm, true, "bonus"))}
                       >
-                        бонус ✓
+                        ✓ +{q.bonus}
                       </Button>
                       <Button
+                        flex={1}
                         h={32}
+                        px="xs"
                         color="red"
                         variant={bm === false ? "filled" : "default"}
                         onClick={() => send(markCommand(q.id, t.id, a, bm, false, "bonus"))}
                       >
-                        бонус ✗
+                        ✗
                       </Button>
                     </Group>
                   )}

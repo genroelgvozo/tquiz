@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AdminView } from "../src/lib/types.ts";
-import { answerLabel, hasAnswer, markCommand, uncheckedCount, withBonus } from "../src/admin/console/check.ts";
+import { answerLabel, bonusLabel, referenceAnswer, hasAnswer, markCommand, markLabels, owedMarks, uncheckedCount, withBonus } from "../src/admin/console/check.ts";
 
 type Marks = Record<string, Record<string, boolean | null>>;
 type Answers = Record<string, Record<string, { text: string; option: number | null; stake: boolean }>>;
@@ -70,9 +70,9 @@ test("markCommand: sets the mark, clicking the active one clears it, carries the
   assert.deepEqual(markCommand(7, "a", a, false, false), { ...base, correct: null });
 });
 
-function viewWithBonus(free: { answers: Answers; marks: Marks; bonus_marks: Marks; opened: number[] }): AdminView {
+function viewWithBonus(free: { answers: Answers; marks: Marks; bonus_marks: Marks; opened: number[] }, options: string[] = ["А", "Б"]): AdminView {
   const v = view(free) as unknown as { quiz: unknown; state: { round_index: number } };
-  v.quiz = { rounds: [{ questions: [{ id: 1, bonus: 1 }] }] };
+  v.quiz = { rounds: [{ questions: [{ id: 1, bonus: 1, options }] }] };
   v.state.round_index = 0;
   return v as unknown as AdminView;
 }
@@ -82,9 +82,37 @@ test("extra alone counts as an answer", () => {
   assert.equal(hasAnswer({ text: "", option: null, extra: "  " }), false);
 });
 
-test("unchecked bonus is counted on top of the main mark", () => {
+test("unchecked bonus of a question with options is counted on top of the main mark", () => {
   const v = viewWithBonus({ answers: { "1": { a: ans("x") } }, marks: { "1": { a: true } }, bonus_marks: { "1": { a: null } }, opened: [1] });
   assert.equal(uncheckedCount(v), 1);
+});
+
+test("undecided bonus of a text question is not counted", () => {
+  const v = viewWithBonus({ answers: { "1": { a: ans("x") } }, marks: { "1": { a: true } }, bonus_marks: { "1": { a: null } }, opened: [1] }, []);
+  assert.equal(uncheckedCount(v), 0);
+});
+
+test("owedMarks: the main mark, plus the bonus only with options", () => {
+  const text = { bonus: 1, options: [] };
+  const opts = { bonus: 1, options: ["А", "Б"] };
+  const none = { bonus: 0, options: ["А", "Б"] };
+  assert.equal(owedMarks(text, null, null), 1);
+  assert.equal(owedMarks(text, true, null), 0);
+  assert.equal(owedMarks(opts, null, null), 2);
+  assert.equal(owedMarks(opts, true, null), 1);
+  assert.equal(owedMarks(opts, false, false), 0);
+  assert.equal(owedMarks(none, true, null), 0);
+});
+
+test("bonusLabel: undecided, given, not given", () => {
+  assert.equal(bonusLabel(null), "бонус ?");
+  assert.equal(bonusLabel(true), "бонус ✓");
+  assert.equal(bonusLabel(false), "бонус ✗");
+});
+
+test("markLabels: a stake shows what ✓ and ✗ give, a plain answer only the marks", () => {
+  assert.deepEqual(markLabels(3, true), { ok: "✓ +6", no: "✗ \u22123" });
+  assert.deepEqual(markLabels(3, false), { ok: "✓", no: "✗" });
 });
 
 test("checked bonus and an unchecked main mark count once", () => {
@@ -101,4 +129,11 @@ test("withBonus adds the bonus answer only with a bonus", () => {
   assert.equal(withBonus("Пушкин", { bonus: 0, bonus_answer: "1837" }), "Пушкин");
   assert.equal(withBonus("Пушкин", { bonus: 1, bonus_answer: "1837" }), "Пушкин · доп.: 1837");
   assert.equal(withBonus("Пушкин", { bonus: 1, bonus_answer: "" }), "Пушкин · доп.: —");
+});
+
+test("referenceAnswer: the right option for a choice, else the text", () => {
+  assert.equal(referenceAnswer({ answer: "", options: ["Ag", "Au"], correct_option: 1 }), "B. Au");
+  assert.equal(referenceAnswer({ answer: "", options: ["Ag", "Au"], correct_option: null }), "—");
+  assert.equal(referenceAnswer({ answer: "Пушкин", options: [], correct_option: null }), "Пушкин");
+  assert.equal(referenceAnswer({ answer: "", options: [], correct_option: null }), "—");
 });
