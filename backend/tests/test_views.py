@@ -473,3 +473,19 @@ def test_admin_sees_hint_texts():
     for g, _ in hint_states():
         dumped = admin_view(g, "u", set()).model_dump_json()
         assert HINT1 in dumped and HINT2 in dumped
+
+
+def test_a_hint_without_a_file_keeps_the_media_shown_before_it():
+    clock = FakeClock()
+    img2 = media_ref("e" * 32 + ".png", "image")
+    stages = [StageData(text=HINT1, value=200), StageData(media=img2, value=100)]
+    g = new_game(make_quiz([jeopardy_round(1, [("Кино", [q(1, value=300, media=IMG, stages=stages)])], buzzer_mode="instant")]), clock=clock)
+    g.join("А")
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    g.apply_admin(OpenCell(question_id=1))
+    reveal(g, clock)
+    g.apply_admin(NextStage())
+    assert screen_view(g, "u").jeopardy.question.media == IMG
+    g.apply_admin(NextStage())
+    assert screen_view(g, "u").jeopardy.question.media == img2

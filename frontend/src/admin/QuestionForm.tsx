@@ -229,7 +229,7 @@ export default function QuestionForm({
 
       {textField("Текст вопроса", "text", 4)}
       {textField("Правильный ответ (видишь только ты)", "answer", 2)}
-      {!isJeopardy && options.length === 0 && textField("Тоже засчитывать (по одному в строке)", "alt_answers", 2)}
+      {!isJeopardy && options.length === 0 && textField("Тоже засчитывать (по одному в строке)", "alt_answers", 3)}
       {!isJeopardy && question.bonus > 0 && textField("Доп. ответ (видишь только ты)", "bonus_answer", 2)}
 
       <QuestionMedia

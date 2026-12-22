@@ -11,8 +11,13 @@ export function stageValue(q: Pick<QuestionData, "value" | "stages">, stage: num
   return stage === 0 ? q.value : q.stages[stage - 1].value;
 }
 
+/** The media of a stage, as the server picks it: a hint without a file (only a text) keeps the media shown before it. */
 export function stageMedia(q: Pick<QuestionData, "media" | "stages">, stage: number): MediaRef | null {
-  return stage === 0 ? q.media : q.stages[stage - 1].media;
+  for (let s = stage; s > 0; s--) {
+    const media = q.stages[s - 1].media;
+    if (media) return media;
+  }
+  return q.media;
 }
 
 /** The text of a hint stage; the question itself (stage 0) has none. */

@@ -71,7 +71,11 @@ class QuestionData(BaseModel):
         return self.value if stage == 0 else self.stages[stage - 1].value
 
     def media_at(self, stage: int) -> MediaRef | None:
-        return self.media if stage == 0 else self.stages[stage - 1].media
+        """The media of a stage; a hint without a file (only a text) keeps the media shown before it."""
+        for s in range(stage, 0, -1):
+            if self.stages[s - 1].media is not None:
+                return self.stages[s - 1].media
+        return self.media
 
     def hint_at(self, stage: int) -> str:
         """The text of a hint stage; the question itself (stage 0) has none."""

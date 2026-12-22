@@ -15,7 +15,7 @@ const q = {
 
 test("stage value, media, count and label", () => {
   assert.deepEqual([0, 1, 2].map((s) => stageValue(q, s)), [300, 200, 100]);
-  assert.deepEqual([0, 1, 2].map((s) => stageMedia(q, s)), [null, IMG, null]);
+  assert.deepEqual([0, 1, 2].map((s) => stageMedia(q, s)), [null, IMG, IMG]);
   assert.equal(stageCount(q), 3);
   assert.equal(stageCount({ ...q, is_secret: true }), 1);
   // the question itself is not a hint: hints are numbered from 1
@@ -28,6 +28,12 @@ test("stage value, media, count and label", () => {
 
 test("a hint stage's text; the question itself has none", () => {
   assert.deepEqual([0, 1, 2].map((s) => stageText(q, s)), ["", "", "Снят в 1994"]);
+});
+
+test("a hint without a file keeps the media shown before it", () => {
+  const Q = { filename: "q.png", kind: "image" as const, url: "/media/q.png" };
+  const textOnly = { media: Q, stages: [{ media: null, text: "Снят в 1994", value: 200 }, { media: IMG, text: "", value: 100 }, { media: null, text: "ещё", value: 50 }] };
+  assert.deepEqual([0, 1, 2, 3].map((s) => stageMedia(textOnly, s)), [Q, Q, IMG, IMG]);
 });
 
 test("next stage value is half of the last one", () => {
