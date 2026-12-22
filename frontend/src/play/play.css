@@ -79,12 +79,6 @@
   text-align: center;
 }
 
-.play-caption.accent {
-  color: var(--buzz-me);
-  font-weight: 700;
-  font-size: 20px;
-}
-
 .play-field {
   display: flex;
   flex-direction: column;
@@ -184,6 +178,10 @@
 .buzzer.me {
   background: var(--buzz-me);
   color: #fff;
+  /* «ВЫ ОТВЕЧАЕТЕ» goes on two lines, clear of the circle's edge */
+  padding: 0 28px;
+  font-size: 26px;
+  line-height: 1.2;
 }
 
 .play-free {

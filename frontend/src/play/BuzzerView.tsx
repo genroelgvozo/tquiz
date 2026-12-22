@@ -7,7 +7,7 @@ const CAPTIONS: Record<TeamJeopardy["buzzer"], string> = {
   bar: "Ждите, пока заполнится полоска — раньше нажмёте, кнопка заблокируется",
   open: "",
   locked_out: "Рано!",
-  answering_me: "Вы отвечаете!",
+  answering_me: "", // the button itself says it
   answering_other: "Отвечает другая команда",
   excluded: "Вы уже отвечали",
 };
@@ -30,6 +30,7 @@ export default function BuzzerView({
   }
   if (status === "bar" && j.bar_ends_at !== null && t >= j.bar_ends_at) status = "open";
   const active = status === "open";
+  const me = status === "answering_me";
   // during the bar the button looks inactive but still sends: pressing early is a false start (~1 s lock)
   const pressable = active || status === "bar";
 
@@ -38,7 +39,7 @@ export default function BuzzerView({
       <div className="play-stack">
         <div className="play-muted">{j.label ?? "Ждём вопрос…"}</div>
         <button
-          className={`buzzer ${active ? "active" : ""} ${status === "answering_me" ? "me" : ""}`}
+          className={`buzzer ${active ? "active" : ""} ${me ? "me" : ""}`}
           disabled={!pressable}
           onPointerDown={(e) => {
             e.preventDefault();
@@ -47,12 +48,12 @@ export default function BuzzerView({
             onBuzz();
           }}
         >
-          ЖМИ
+          {me ? "ВЫ ОТВЕЧАЕТЕ" : "ЖМИ"}
         </button>
         {status === "bar" && j.bar_ends_at !== null && (
           <BuzzBar endsAt={j.bar_ends_at} seconds={j.bar_seconds} now={now} />
         )}
-        <div className={`play-caption ${status === "answering_me" ? "accent" : ""}`}>{CAPTIONS[status]}</div>
+        <div className="play-caption">{CAPTIONS[status]}</div>
       </div>
     </div>
   );
