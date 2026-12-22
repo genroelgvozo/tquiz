@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Standings } from "../src/lib/types.ts";
-import { leadersAndRanks } from "../src/lib/standings.ts";
+import { leadersAndRanks, roundCell } from "../src/lib/standings.ts";
 
 function st(totals: number[], closed = true): Standings {
   return {
-    columns: [{ index: 0, title: "t", closed }],
+    columns: [{ index: 0, title: "t", closed, current: false }],
     rows: totals.map((total, i) => ({ team_id: `t${i}`, name: `T${i}`, rounds: [total], total })),
   };
 }
@@ -28,4 +28,13 @@ test("empty rows", () => {
 
 test("no closed rounds: no leaders", () => {
   assert.deepEqual(leadersAndRanks(st([0, 0], false)), { leaders: [], ranks: [1, 1] });
+});
+
+test("round cell: a score, «идёт» for the round being played without one, a dash otherwise", () => {
+  const col = (closed: boolean, current: boolean) => ({ index: 0, title: "t", closed, current });
+  assert.equal(roundCell(col(true, false), 120), 120);
+  assert.equal(roundCell(col(false, true), 200), 200);
+  assert.equal(roundCell(col(false, true), null), "идёт");
+  assert.equal(roundCell(col(false, false), null), "—");
+  assert.equal(roundCell(col(true, false), 0), 0);
 });

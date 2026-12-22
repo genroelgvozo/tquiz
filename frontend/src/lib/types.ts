@@ -179,6 +179,8 @@ export interface StandingsColumn {
   index: number;
   title: string;
   closed: boolean;
+  /** The round being played now: a jeopardy one has its live score in the rows, a free-input one has none. */
+  current: boolean;
 }
 
 export interface StandingsRow {
@@ -273,6 +275,8 @@ export interface ScreenFree {
   total: number;
   timer: Timer;
   question: ScreenQuestion;
+  /** How many teams have an answer to the question; only while input is open, null otherwise. */
+  answered: number | null;
 }
 
 export interface ScreenView {

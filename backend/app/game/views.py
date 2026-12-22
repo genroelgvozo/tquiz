@@ -31,6 +31,8 @@ class StandingsColumn(BaseModel):
     index: int
     title: str
     closed: bool
+    # the round being played now; a free-input one has no score in the rows until it closes
+    current: bool = False
 
 
 class StandingsRow(BaseModel):
@@ -123,6 +125,8 @@ class ScreenFree(BaseModel):
     total: int
     timer: Timer
     question: ScreenQuestion
+    # how many teams have an answer to the question, only while input is open; never the answers themselves
+    answered: int | None = None
 
 
 class ScreenView(BaseModel):
@@ -219,27 +223,30 @@ def _teams(game: Game) -> list[TeamPublic]:
 
 
 def _standings(game: Game) -> Standings:
-    closed = set(game.state.closed_rounds)
+    """Closed rounds plus the jeopardy round being played; the free-input round being played has no score here."""
+    st = game.state
+    closed = set(st.closed_rounds)
+    current = st.round_index if st.stage in ("jeopardy", "free") else None
     columns = [
-        StandingsColumn(index=i, title=r.title, closed=i in closed) for i, r in enumerate(game.quiz.rounds)
+        StandingsColumn(index=i, title=r.title, closed=i in closed, current=i == current)
+        for i, r in enumerate(game.quiz.rounds)
     ]
     rows = sorted(
         (
             (
-                scoring.total(game, t),
                 t.joined_at,
                 StandingsRow(
                     team_id=t.id,
                     name=t.name,
-                    rounds=[scoring.stored_round_score(t, c.index) if c.closed else None for c in columns],
-                    total=scoring.total(game, t),
+                    rounds=[scoring.shown_round_score(game, t, c.index) for c in columns],
+                    total=scoring.shown_total(game, t),
                 ),
             )
-            for t in game.state.teams
+            for t in st.teams
         ),
-        key=lambda x: (-x[0], x[1]),
+        key=lambda x: (-x[1].total, x[0]),
     )
-    return Standings(columns=columns, rows=[row for _, _, row in rows])
+    return Standings(columns=columns, rows=[row for _, row in rows])
 
 
 def _admin_teams(game: Game) -> list[AdminTeam]:
@@ -385,6 +392,7 @@ def _screen_free(game: Game, rnd: RoundData) -> ScreenFree:
             highlight_option=current.correct_option if show_answer else None,
             bonus_answer=current.bonus_answer if show_answer and current.bonus > 0 and current.bonus_answer.strip() else None,
         ),
+        answered=freeinput.answered_count(game) if freeinput.input_open(game) else None,
     )
 
 

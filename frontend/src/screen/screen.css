@@ -6,6 +6,11 @@
   flex-direction: column;
   font-size: clamp(14px, 1.6vw, 34px);
   padding: 4vh 4vw;
+  /* the join QR in the bottom right corner (.scr-mini-qr): MINI_QR_PX in ScreenApp plus the .qr plate's padding */
+  --qr-side: calc(110px + 24px);
+  /* what it takes from the screen's right and bottom edges, with a gap: .scr-qr-on keeps the content out of there */
+  --qr-room-x: calc(var(--qr-side) + 2vw + 1.5vw);
+  --qr-room-y: calc(var(--qr-side) + 3vh + 1.5vh);
 }
 
 .scr-logo {
@@ -317,7 +322,7 @@
  */
 .scr-board {
   --grid-line: max(2px, 0.3vh);
-  --row-h: calc(92vh / var(--rows));
+  --row-h: calc((100vh - var(--strip-h, 8vh)) / var(--rows));
   --col-w: calc(100vw / (var(--cols) + 1.6));
   flex: 1;
   min-height: 0;
@@ -371,6 +376,18 @@
 
 .scr-board-wrap .scr-scores {
   padding: 2vh 2vw;
+}
+
+/* with the join QR on, the strip grows to hold it at its right end; the board above gives up the room */
+.scr-qr-on .scr-board-wrap {
+  --strip-h: var(--qr-room-y);
+}
+
+.scr-qr-on .scr-board-wrap .scr-scores {
+  min-height: var(--qr-room-y);
+  padding-right: var(--qr-room-x);
+  align-items: center;
+  align-content: center;
 }
 
 /* the picked cell blinks twice with the accent before it expands (duration set inline: 4 × BLINK_MS) */
@@ -504,17 +521,24 @@
   border-left: 0.15em solid var(--accent);
 }
 
-.scr-q-image {
+/* the picture's slot: whatever room the column leaves, whether or not the file has loaded yet */
+.scr-q-media {
+  position: relative;
   flex: 1;
   min-height: 0;
-  display: flex;
+}
+
+/* the picture as large as the slot allows, in its middle */
+.scr-q-image,
+.scr-q-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .scr-q-image img {
-  max-width: 100%;
-  max-height: 60vh;
   object-fit: contain;
-  border-radius: 0.4em;
 }
 
 .scr-q-audio {
@@ -579,6 +603,12 @@
   display: flex;
   flex-direction: column;
   gap: 2vh;
+}
+
+/* with the join QR on, the question's column ends before it: the picture, the answer line, the timer and «Отвечает»
+   stay clear of the corner (the scene's own padding is 4vw) */
+.scr-qr-on .scr-q-body {
+  margin-right: calc(var(--qr-room-x) - 4vw);
 }
 
 .scr-who {
@@ -675,10 +705,15 @@
   opacity: 0.9;
 }
 
+/*
+ * Widths in em, not px: the font grows with the screen, so the columns grow with it. A round's column is just wide
+ * enough for a 4-digit score and its two-line title, narrower when there are many rounds; the name takes the rest, up to
+ * 20em, so a long name is cut only when the table already spans 86vw.
+ */
 .scr-standings {
+  --round-w: clamp(3.2em, calc(14em / var(--rounds, 6)), 4.4em);
   border-collapse: collapse;
-  /* cap in em, not px: the font grows with the screen, so the columns must grow with it */
-  width: min(86vw, 30.5em);
+  width: min(86vw, calc(1.5em + var(--rounds, 6) * var(--round-w) + 4.5em + 20em));
   table-layout: fixed;
   font-size: 1.5em;
 }
@@ -719,7 +754,12 @@
 
 .scr-standings th.round,
 .scr-standings td.round {
-  width: calc(62% / var(--rounds, 6));
+  width: var(--round-w);
+}
+
+/* «идёт»: the free-input round being played, its score hidden until it closes */
+.scr-standings td .label.live {
+  font-size: 0.7em;
 }
 
 .scr-standings th.total,
@@ -753,4 +793,20 @@
 .scr-root .phase-timer.status-finished .phase-timer-label,
 .scr-root .phase-timer.status-paused .phase-timer-label {
   color: var(--text);
+}
+
+/* «Ответили 2 из 3» above the timer: small, at the right end, in the accent once every team has answered */
+.scr-answered {
+  align-self: flex-end;
+  font-size: 0.9em;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.scr-answered b {
+  font-weight: 700;
+}
+
+.scr-answered.all b {
+  color: var(--accent);
 }
