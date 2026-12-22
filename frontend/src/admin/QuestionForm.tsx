@@ -150,7 +150,7 @@ export default function QuestionForm({
     patch({ options: filled, correct_option: filled.length ? nextCorrect : null });
   };
 
-  const textField = (label: string, key: "text" | "answer" | "bonus_answer", rows = 3) => (
+  const textField = (label: string, key: "text" | "answer" | "bonus_answer" | "alt_answers", rows = 3) => (
     <Textarea
       label={label}
       rows={rows}
@@ -208,6 +208,7 @@ export default function QuestionForm({
 
       {textField("Текст вопроса", "text", 4)}
       {textField("Правильный ответ (видишь только ты)", "answer", 2)}
+      {!isJeopardy && options.length === 0 && textField("Тоже засчитывать (по одному в строке)", "alt_answers", 2)}
       {!isJeopardy && question.bonus > 0 && textField("Доп. ответ (видишь только ты)", "bonus_answer", 2)}
 
       <QuestionMedia

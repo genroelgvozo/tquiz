@@ -38,6 +38,8 @@ export interface QuestionData {
   /** Extra points for the additional answer of a free-input question, 0: no bonus. */
   bonus: number;
   bonus_answer: string;
+  /** Also accepted by auto-scoring, one per line (a text question without options). Admin only. */
+  alt_answers: string;
   options: string[];
   correct_option: number | null;
   discuss_seconds: number | null;

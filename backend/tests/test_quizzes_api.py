@@ -421,3 +421,34 @@ def test_old_db_gets_answer_media_columns(tmp_path):
     con = sqlite3.connect(tmp_path / "tquiz.db")
     assert con.execute("SELECT answer_media_filename, answer_media_kind FROM question").fetchone() == (None, None)
     con.close()
+
+
+def test_question_alt_answers_saved_and_copied(admin_client):
+    qid = make_quiz(admin_client)
+    rnd = admin_client.post(f"/api/quizzes/{qid}/rounds", json={"title": "Т", "kind": "free"}).json()["quiz"]["rounds"][0]
+    q = admin_client.post(f"/api/rounds/{rnd['id']}/questions", json={}).json()["quiz"]["rounds"][0]["questions"][0]
+    assert q["alt_answers"] == ""
+    p = admin_client.patch(f"/api/questions/{q['id']}", json={"alt_answers": "Питер\nСПб"}).json()
+    assert p["quiz"]["rounds"][0]["questions"][0]["alt_answers"] == "Питер\nСПб"
+    p = admin_client.patch(f"/api/questions/{q['id']}", json={"alt_answers": None}).json()
+    assert p["quiz"]["rounds"][0]["questions"][0]["alt_answers"] == "Питер\nСПб"
+    copied = admin_client.post(f"/api/quizzes/{qid}/copy").json()["quiz"]["rounds"][0]["questions"][0]
+    assert copied["alt_answers"] == "Питер\nСПб"
+
+
+def test_old_db_gets_alt_answers_column(tmp_path):
+    engine = make_engine(tmp_path)
+    con = sqlite3.connect(tmp_path / "tquiz.db")
+    con.execute(
+        "CREATE TABLE question (id INTEGER PRIMARY KEY, round_id INTEGER NOT NULL, category_id INTEGER,"
+        " position INTEGER NOT NULL, text VARCHAR NOT NULL, answer VARCHAR NOT NULL, media_filename VARCHAR,"
+        " media_kind VARCHAR, value INTEGER NOT NULL, is_secret BOOLEAN NOT NULL, nominal INTEGER NOT NULL,"
+        " options JSON NOT NULL, correct_option INTEGER, discuss_seconds INTEGER, input_seconds INTEGER)"
+    )
+    con.execute("INSERT INTO question VALUES (1, 1, NULL, 0, 'В', 'О', NULL, NULL, 0, 0, 1, '[]', NULL, NULL, NULL)")
+    con.commit()
+    con.close()
+    init_db(engine)
+    con = sqlite3.connect(tmp_path / "tquiz.db")
+    assert con.execute("SELECT alt_answers FROM question").fetchone() == ("",)
+    con.close()

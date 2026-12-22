@@ -50,6 +50,7 @@ def _add_missing_columns(engine: Engine) -> None:
             ("answer_media_filename", "VARCHAR"),
             ("answer_media_kind", "VARCHAR"),
             ("auto_timer", "BOOLEAN"),
+            ("alt_answers", "VARCHAR NOT NULL DEFAULT ''"),
         ],
     }
     with engine.begin() as conn:

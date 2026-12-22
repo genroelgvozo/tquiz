@@ -72,6 +72,7 @@ class Question(SQLModel, table=True):
     nominal: int = 1
     bonus: int = 0  # extra points for the additional answer, 0: no bonus
     bonus_answer: str = ""
+    alt_answers: str = ""  # also accepted by auto-scoring, one per line; never leaves the admin
     options: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     correct_option: int | None = None
     discuss_seconds: int | None = None

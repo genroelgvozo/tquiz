@@ -36,7 +36,8 @@ def premark(question: QuestionData, answer: Answer | None) -> bool | None:
         return False
     if question.options:
         return answer.option == question.correct_option
-    return True if normalize_answer(answer.text) == normalize_answer(question.answer) else None
+    given = normalize_answer(answer.text)
+    return True if any(given == normalize_answer(a) for a in question.accepted_answers()) else None
 
 
 def has_extra_field(question: QuestionData) -> bool:

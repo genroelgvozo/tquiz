@@ -6,6 +6,7 @@ from app.quizdata import StageData, Theme, media_ref
 from tests.factories import FakeClock, free_round, jeopardy_round, make_quiz, new_game, q, reveal
 
 SECRET_ANS = "СекретныйОтвет"
+SECRET_ALT = "ТожеЗасчитать"
 IMG = media_ref("c" * 32 + ".png", "image")
 
 
@@ -21,7 +22,7 @@ def scripted_states():
             ),
             free_round(
                 2,
-                [q(3, answer=SECRET_ANS, media=IMG), q(4, answer=SECRET_ANS, options=["x", "y"], correct_option=1, bonus=1, bonus_answer=SECRET_ANS)],
+                [q(3, answer=SECRET_ANS, alt_answers=SECRET_ALT, media=IMG), q(4, answer=SECRET_ANS, options=["x", "y"], correct_option=1, bonus=1, bonus_answer=SECRET_ANS)],
                 stakes=True,
             ),
         ]
@@ -65,7 +66,7 @@ def answer_each_states():
                 1,
                 [
                     q(5, answer=SECRET_ANS, options=["x", "y"], correct_option=1, media=IMG, bonus=1, bonus_answer=SECRET_ANS),
-                    q(6, answer=SECRET_ANS, bonus=1, bonus_answer=SECRET_ANS),
+                    q(6, answer=SECRET_ANS, alt_answers=SECRET_ALT, bonus=1, bonus_answer=SECRET_ANS),
                 ],
                 answer_each=True,
             )
@@ -112,6 +113,18 @@ def test_screen_view_answer_only_when_revealed():
         assert (SECRET_ANS in dumped) == bool(revealed), step
         assert "correct_option" not in dumped and "ответ команды А" not in dumped
         assert '"marks"' not in dumped
+
+
+def test_alt_answers_never_leave_the_admin():
+    """Alternatives are accepted silently: the screen shows only the main answer, even after the reveal."""
+    for states in (scripted_states, answer_each_states):
+        seen_in_admin = False
+        for g, step in states():
+            assert SECRET_ALT not in screen_view(g, "u").model_dump_json(), step
+            for t in g.state.teams:
+                assert SECRET_ALT not in team_view(g, t.id).model_dump_json(), step
+            seen_in_admin = seen_in_admin or SECRET_ALT in admin_view(g, "u", set()).model_dump_json()
+        assert seen_in_admin
 
 
 def test_review_highlight_option_only_after_show():

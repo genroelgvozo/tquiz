@@ -102,3 +102,12 @@ test("withBonus adds the bonus answer only with a bonus", () => {
   assert.equal(withBonus("Пушкин", { bonus: 1, bonus_answer: "1837" }), "Пушкин · доп.: 1837");
   assert.equal(withBonus("Пушкин", { bonus: 1, bonus_answer: "" }), "Пушкин · доп.: —");
 });
+
+test("withBonus shows the alternatives of a text question before the bonus", () => {
+  const q = { bonus: 0, bonus_answer: "", options: [], alt_answers: "Питер\n\n  СПб \r\n" };
+  assert.equal(withBonus("Санкт-Петербург", q), "Санкт-Петербург · тоже: Питер, СПб");
+  assert.equal(withBonus("Санкт-Петербург", { ...q, bonus: 1, bonus_answer: "1703" }), "Санкт-Петербург · тоже: Питер, СПб · доп.: 1703");
+  // a question with options is scored by the option: its alternatives are not used
+  assert.equal(withBonus("B. Au", { ...q, options: ["Ag", "Au"] }), "B. Au");
+  assert.equal(withBonus("Москва", { ...q, alt_answers: " \n" }), "Москва");
+});

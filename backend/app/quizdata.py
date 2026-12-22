@@ -50,12 +50,17 @@ class QuestionData(BaseModel):
     nominal: int = 1
     bonus: int = 0
     bonus_answer: str = ""
+    alt_answers: str = ""  # one per line, accepted like the answer; hidden data, never on the screen
     options: list[str] = []
     correct_option: int | None = None
     discuss_seconds: int | None = None
     input_seconds: int | None = None
     auto_timer: bool | None = None  # None: as the round says
     stages: list[StageData] = []
+
+    def accepted_answers(self) -> list[str]:
+        """The answer and its alternatives: what auto-scoring takes as right."""
+        return [self.answer, *(line for line in self.alt_answers.splitlines() if line.strip())]
 
     # Stage 0 is the question itself; a secret never has stages.
     def stage_count(self) -> int:
@@ -144,6 +149,7 @@ def _question_data(q: Question) -> QuestionData:
         nominal=q.nominal,
         bonus=q.bonus,
         bonus_answer=q.bonus_answer,
+        alt_answers=q.alt_answers,
         options=list(q.options or []),
         correct_option=q.correct_option,
         discuss_seconds=q.discuss_seconds,

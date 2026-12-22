@@ -27,9 +27,24 @@ export function uncheckedCount(view: AdminView): number {
   return n;
 }
 
-/** The reference as the host reads it, with the bonus answer after it when the question has a bonus. */
-export function withBonus(answer: string, q: Pick<QuestionData, "bonus" | "bonus_answer">): string {
-  return q.bonus > 0 ? `${answer} · доп.: ${q.bonus_answer || "—"}` : answer;
+/** The alternatives the server also accepts for a text question: one per line in the editor, unused with options. */
+export function alternatives(q: Partial<Pick<QuestionData, "options" | "alt_answers">>): string[] {
+  if ((q.options?.length ?? 0) > 0) return [];
+  return (q.alt_answers ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** The reference as the host reads it: the alternatives the server also accepts after it, then the bonus answer
+ * when the question has a bonus. */
+export function withBonus(
+  answer: string,
+  q: Pick<QuestionData, "bonus" | "bonus_answer"> & Partial<Pick<QuestionData, "options" | "alt_answers">>,
+): string {
+  const alts = alternatives(q);
+  const main = alts.length > 0 ? `${answer} · тоже: ${alts.join(", ")}` : answer;
+  return q.bonus > 0 ? `${main} · доп.: ${q.bonus_answer || "—"}` : main;
 }
 
 /** The answer as the host reads it: text, or «B. option text» for a choice. */

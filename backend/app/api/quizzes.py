@@ -87,6 +87,7 @@ class QuestionUpdate(BaseModel):
     nominal: int | None = Field(default=None, ge=0)
     bonus: int | None = Field(default=None, ge=0)
     bonus_answer: str | None = None
+    alt_answers: str | None = None
     options: list[str] | None = None
     correct_option: int | None = None
     discuss_seconds: int | None = Field(default=None, ge=0, le=3600)
@@ -468,7 +469,7 @@ def update_question(question_id: int, body: QuestionUpdate, request: Request, se
     _ensure_unlocked(request, rnd.quiz_id)
     changes = body.model_dump(exclude_unset=True)
     for key, value in changes.items():
-        if key in ("text", "answer", "value", "is_secret", "nominal", "bonus", "bonus_answer", "stages") and value is None:
+        if key in ("text", "answer", "value", "is_secret", "nominal", "bonus", "bonus_answer", "alt_answers", "stages") and value is None:
             continue
         if key == "options":
             value = [o.strip() for o in (value or [])]
