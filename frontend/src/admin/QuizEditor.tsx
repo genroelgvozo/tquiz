@@ -264,6 +264,7 @@ export default function QuizEditor() {
           flex={1}
           miw={120}
           size="md"
+          maxLength={200}
           disabled={locked}
           value={quiz.title}
           styles={{ input: { fontSize: "var(--mantine-font-size-xl)", fontWeight: 700 } }}

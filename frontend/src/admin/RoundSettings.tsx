@@ -87,7 +87,7 @@ export default function RoundSettings({
 
   return (
     <Stack>
-      <AutoTextInput label="Название" value={round.title} onSave={(v) => patch({ title: v })} />
+      <AutoTextInput label="Название" maxLength={200} value={round.title} onSave={(v) => patch({ title: v })} />
 
       {round.kind === "jeopardy" ? (
         <>
