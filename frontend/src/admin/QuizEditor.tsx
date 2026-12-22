@@ -185,7 +185,12 @@ export default function QuizEditor() {
 
   const addRound = async () => {
     const choice = await newRoundDialog();
-    if (choice) await mutate("POST", `/api/quizzes/${quizId}/rounds`, choice);
+    if (!choice) return;
+    const before = new Set(quiz.rounds.map((r) => r.id));
+    const p = await request("POST", `/api/quizzes/${quizId}/rounds`, choice);
+    // the new round opens in the form at once
+    const created = p?.quiz.rounds.find((r) => !before.has(r.id));
+    if (created) setSelection({ kind: "round", id: created.id });
   };
 
   const renameCategory = async (categoryId: number, current: string) => {
