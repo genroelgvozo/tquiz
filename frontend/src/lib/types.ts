@@ -18,9 +18,10 @@ export interface Theme {
   second: string;
 }
 
-/** A hint stage of a «Своя игра» question: its own media and price. */
+/** A hint of a «Своя игра» question: its own media, an optional text and a price. */
 export interface StageData {
   media: MediaRef | null;
+  text: string;
   value: number;
 }
 
@@ -38,13 +39,15 @@ export interface QuestionData {
   /** Extra points for the additional answer of a free-input question, 0: no bonus. */
   bonus: number;
   bonus_answer: string;
+  /** Also accepted by auto-scoring, one per line (a text question without options). Admin only. */
+  alt_answers: string;
   options: string[];
   correct_option: number | null;
   discuss_seconds: number | null;
   input_seconds: number | null;
   /** Whether the timer starts by itself on the first open; null: as the round says. */
   auto_timer: boolean | null;
-  /** Hint stages 2–3 of a plain «Своя игра» question; stage 1 is the question itself. */
+  /** Hints 1–2 of a plain «Своя игра» question (stages 1–2; stage 0 is the question itself, not a hint). */
   stages: StageData[];
 }
 
@@ -223,6 +226,8 @@ export interface ScreenQuestion {
   answer: string | null;
   highlight_option: number | null;
   bonus_answer: string | null;
+  /** The text of the open hint of a «Своя игра» question; never one that has not opened yet. */
+  hint: string | null;
 }
 
 export interface BoardCell {

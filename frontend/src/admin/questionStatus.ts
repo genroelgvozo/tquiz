@@ -12,8 +12,9 @@ export function missingParts(
   } else if (!q.answer.trim()) reasons.push("нет ответа");
   if (q.bonus > 0 && !q.bonus_answer.trim()) reasons.push("нет доп. ответа");
   if (!q.is_secret) {
+    // a hint shows its media, its text or both: without either it is empty
     q.stages.forEach((stage, i) => {
-      if (!stage.media) reasons.push(`нет картинки в подсказке ${i + 2}`);
+      if (!stage.media && !stage.text.trim()) reasons.push(`пустая подсказка ${i + 1}`);
     });
   }
   return reasons;

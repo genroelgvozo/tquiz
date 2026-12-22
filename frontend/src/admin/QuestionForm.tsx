@@ -99,13 +99,18 @@ function autoTimerChoice(value: boolean | null): AutoTimerChoice {
 export default function QuestionForm({
   question,
   round,
+  rounds,
   mutate,
   onDeleted,
+  onSelect,
 }: {
   question: QuestionData;
   round: RoundData;
+  /** All rounds of the quiz: a free-input question can move to another free-input round. */
+  rounds: RoundData[];
   mutate: Mutate;
   onDeleted: () => void;
+  onSelect: (questionId: number) => void;
 }) {
   const path = `/api/questions/${question.id}`;
   const patch = (body: Record<string, unknown>) => mutate("PATCH", path, body);
@@ -125,7 +130,12 @@ export default function QuestionForm({
     latestStages.current = next;
     setStages(next);
     return patch({
-      stages: next.map((s) => ({ media_filename: s.media?.filename ?? null, media_kind: s.media?.kind ?? null, value: s.value })),
+      stages: next.map((s) => ({
+        media_filename: s.media?.filename ?? null,
+        media_kind: s.media?.kind ?? null,
+        text: s.text,
+        value: s.value,
+      })),
     });
   };
   const changeStage = (i: number, change: Partial<StageData>) =>
@@ -150,7 +160,7 @@ export default function QuestionForm({
     patch({ options: filled, correct_option: filled.length ? nextCorrect : null });
   };
 
-  const textField = (label: string, key: "text" | "answer" | "bonus_answer", rows = 3) => (
+  const textField = (label: string, key: "text" | "answer" | "bonus_answer" | "alt_answers", rows = 3) => (
     <Textarea
       label={label}
       rows={rows}
@@ -183,6 +193,17 @@ export default function QuestionForm({
     />
   );
 
+  // a free-input question is copied right after itself and the copy is selected; it moves to the end of another round
+  const duplicate = async () => {
+    const before = new Set(round.questions.map((q) => q.id));
+    const payload = await mutate("POST", `${path}/duplicate`);
+    const copy = payload?.quiz.rounds.find((r) => r.id === round.id)?.questions.find((q) => !before.has(q.id));
+    if (copy) onSelect(copy.id);
+  };
+  const moveTargets = rounds.flatMap((r, i) =>
+    r.kind === "free" && r.id !== round.id ? [{ value: String(r.id), label: `${i + 1}. ${r.title || "Без названия"}` }] : [],
+  );
+
   return (
     <Stack>
       <Box>
@@ -208,6 +229,7 @@ export default function QuestionForm({
 
       {textField("Текст вопроса", "text", 4)}
       {textField("Правильный ответ (видишь только ты)", "answer", 2)}
+      {!isJeopardy && options.length === 0 && textField("Тоже засчитывать (по одному в строке)", "alt_answers", 3)}
       {!isJeopardy && question.bonus > 0 && textField("Доп. ответ (видишь только ты)", "bonus_answer", 2)}
 
       <QuestionMedia
@@ -230,7 +252,7 @@ export default function QuestionForm({
               <Stack key={`${stages.length}-${i}`} gap="xs">
                 <Group gap="xs" align="end">
                   <NumberInput
-                    label={`Подсказка ${i + 2}, стоимость`}
+                    label={`Подсказка ${i + 1}, стоимость`}
                     w={180}
                     defaultValue={stage.value}
                     onBlur={(e) => {
@@ -245,6 +267,11 @@ export default function QuestionForm({
                       </Button>
                     )}
                   </FileButton>
+                  {stage.media && (
+                    <Button variant="default" onClick={() => changeStage(i, { media: null })}>
+                      Убрать файл
+                    </Button>
+                  )}
                   <ActionIcon
                     variant="subtle"
                     color="gray"
@@ -255,6 +282,14 @@ export default function QuestionForm({
                     ✕
                   </ActionIcon>
                 </Group>
+                <Textarea
+                  aria-label={`Подсказка ${i + 1}, текст`}
+                  placeholder="Текст подсказки (необязательно, покажется на экране вместе с файлом)"
+                  rows={2}
+                  resize="vertical"
+                  defaultValue={stage.text}
+                  onBlur={(e) => e.target.value !== stage.text && changeStage(i, { text: e.target.value })}
+                />
                 {stage.media && <MediaThumb media={stage.media} />}
               </Stack>
             ))}
@@ -266,7 +301,7 @@ export default function QuestionForm({
                   onClick={() => {
                     const current = latestStages.current;
                     if (current.length >= MAX_STAGES) return; // a second click before the re-render
-                    saveStages([...current, { media: null, value: nextStageValue({ value: question.value, stages: current }) }]);
+                    saveStages([...current, { media: null, text: "", value: nextStageValue({ value: question.value, stages: current }) }]);
                   }}
                 >
                   + подсказка
@@ -344,6 +379,22 @@ export default function QuestionForm({
       )}
 
       <Group>
+        {!isJeopardy && (
+          <>
+            <Button variant="default" onClick={duplicate}>
+              Дублировать
+            </Button>
+            {moveTargets.length > 0 && (
+              <Select
+                aria-label="Перенести в тур"
+                placeholder="Перенести в тур…"
+                data={moveTargets}
+                value={null}
+                onChange={(v) => v && mutate("POST", `${path}/move-to-round`, { round_id: Number(v) })}
+              />
+            )}
+          </>
+        )}
         <Button
           color="red"
           variant="outline"

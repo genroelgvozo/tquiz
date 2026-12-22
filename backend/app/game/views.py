@@ -80,6 +80,8 @@ class ScreenQuestion(BaseModel):
     highlight_option: int | None = None
     # the reference for the bonus of a free-input question, with the answer and only then
     bonus_answer: str | None = None
+    # the text of the open hint stage of a jeopardy question; never one that has not opened yet
+    hint: str | None = None
 
 
 class BoardCell(BaseModel):
@@ -277,8 +279,8 @@ def _round_public(game: Game) -> RoundPublic | None:
 def _jeopardy_label(rnd: RoundData, question: QuestionData, stage: int = 0) -> str:
     cat = rnd.category_of(question.id)
     label = f"{cat.name if cat else ''} · {question.value_at(stage)}"
-    count = question.stage_count()
-    return f"{label} · подсказка {stage + 1} из {count}" if count > 1 else label
+    # the question itself is not a hint: hints are numbered from 1
+    return f"{label} · подсказка {stage} из {question.stage_count() - 1}" if stage > 0 else label
 
 
 def _url(ref: MediaRef | None) -> str | None:
@@ -341,6 +343,7 @@ def _screen_jeopardy(game: Game, rnd: RoundData) -> ScreenJeopardy:
             options=[],
             answer=current.answer if j.phase == "answer" else None,
             highlight_option=None,
+            hint=(current.hint_at(j.stage).strip() or None) if j.phase != "secret" else None,
         )
         # printing only while a plain question is live; in the answer the whole text is shown
         if rnd.typewriter and j.phase == "question" and not current.is_secret and j.stage == 0:

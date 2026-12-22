@@ -198,7 +198,7 @@ def _undo_label(game: Game, cmd) -> str:
     if isinstance(cmd, NextStage):
         question = jeopardy.current_question(game)
         category = rnd.category_of(question.id) if question else None
-        return f"подсказка {j.stage + 2} · {category.name}" if category else ""
+        return f"подсказка {j.stage + 1} · {category.name}" if category else ""  # the question itself is not a hint
     if isinstance(cmd, Judge):
         team = game.find_team(j.answering_team_id) if j and j.answering_team_id else None
         question = jeopardy.current_question(game)

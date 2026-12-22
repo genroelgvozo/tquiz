@@ -31,9 +31,10 @@ class Theme(BaseModel):
 
 
 class StageData(BaseModel):
-    """A hint stage of a jeopardy question: its own media and a (usually lower) price."""
+    """A hint stage of a jeopardy question: its own media, an optional text and a (usually lower) price."""
 
     media: MediaRef | None = None
+    text: str = ""  # hidden data until its stage opens
     value: int = 0
 
 
@@ -50,12 +51,17 @@ class QuestionData(BaseModel):
     nominal: int = 1
     bonus: int = 0
     bonus_answer: str = ""
+    alt_answers: str = ""  # one per line, accepted like the answer; hidden data, never on the screen
     options: list[str] = []
     correct_option: int | None = None
     discuss_seconds: int | None = None
     input_seconds: int | None = None
     auto_timer: bool | None = None  # None: as the round says
     stages: list[StageData] = []
+
+    def accepted_answers(self) -> list[str]:
+        """The answer and its alternatives: what auto-scoring takes as right."""
+        return [self.answer, *(line for line in self.alt_answers.splitlines() if line.strip())]
 
     # Stage 0 is the question itself; a secret never has stages.
     def stage_count(self) -> int:
@@ -65,7 +71,15 @@ class QuestionData(BaseModel):
         return self.value if stage == 0 else self.stages[stage - 1].value
 
     def media_at(self, stage: int) -> MediaRef | None:
-        return self.media if stage == 0 else self.stages[stage - 1].media
+        """The media of a stage; a hint without a file (only a text) keeps the media shown before it."""
+        for s in range(stage, 0, -1):
+            if self.stages[s - 1].media is not None:
+                return self.stages[s - 1].media
+        return self.media
+
+    def hint_at(self, stage: int) -> str:
+        """The text of a hint stage; the question itself (stage 0) has none."""
+        return self.stages[stage - 1].text if stage > 0 else ""
 
     def media_on_screen(self, stage: int, answer_shown: bool) -> MediaRef | None:
         """The screen shows the answer's own media once the answer is shown, else the media of the stage."""
@@ -144,6 +158,7 @@ def _question_data(q: Question) -> QuestionData:
         nominal=q.nominal,
         bonus=q.bonus,
         bonus_answer=q.bonus_answer,
+        alt_answers=q.alt_answers,
         options=list(q.options or []),
         correct_option=q.correct_option,
         discuss_seconds=q.discuss_seconds,
@@ -152,6 +167,7 @@ def _question_data(q: Question) -> QuestionData:
         stages=[
             StageData(
                 media=media_ref(s["media_filename"], s["media_kind"]) if s.get("media_filename") and s.get("media_kind") else None,
+                text=s.get("text") or "",
                 value=int(s.get("value", 0)),
             )
             for s in q.stages or []

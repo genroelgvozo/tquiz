@@ -396,3 +396,21 @@ def test_text_edit_turns_a_given_bonus_into_unchecked():
     g.apply_team(a, SubmitAnswer(text="Пушкин, 1837"))
     g.apply_team(b, SubmitAnswer(text="Пушкин!"))
     assert g.state.free.bonus_marks["1"] == {a: None, b: False}
+
+
+def test_premark_accepts_alternative_answers():
+    question = q(1, answer="Санкт-Петербург", alt_answers="Питер\n\n  СПб  \nЛенинград")
+    g, clock, a, b, c = setup(questions=[question])
+    g.apply_team(a, SubmitAnswer(text="питер"))
+    g.apply_team(b, SubmitAnswer(text="«спб»"))
+    g.apply_team(c, SubmitAnswer(text="Москва"))
+    assert g.state.free.marks["1"] == {a: True, b: True, c: None}
+    g.apply_team(c, SubmitAnswer(text="санкт петербург"))
+    assert g.state.free.marks["1"][c] is True
+
+
+def test_empty_alternative_lines_accept_nothing():
+    question = q(1, answer="Санкт-Петербург", alt_answers="\n  \n")
+    assert freeinput.premark(question, freeinput.Answer(text="Санкт-Петербург")) is True
+    assert freeinput.premark(question, freeinput.Answer(text=" ")) is False
+    assert freeinput.premark(question, freeinput.Answer(text="Питер")) is None

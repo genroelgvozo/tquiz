@@ -49,6 +49,14 @@ export function QuestionBody({
       >
         {typing && now ? <TypedText text={q.text ?? ""} typing={typing} now={now} /> : q.text}
       </motion.div>
+      {/* the text of the open hint: the next hint slides its text in instead of the last one, like its media */}
+      <AnimatePresence initial={false} mode="wait">
+        {q.hint && (
+          <motion.div key={q.hint} className="scr-q-hint" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
+            {q.hint}
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* keyed by the file: the next hint stage of a jeopardy question slides its media in instead of the last one */}
       <AnimatePresence initial={false} mode="wait">
         {q.media?.kind === "image" && (

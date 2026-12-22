@@ -51,8 +51,13 @@ test("bonus without its answer", () => {
   assert.deepEqual(missingParts(q({ bonus: 1, bonus_answer: "1837" })), []);
 });
 
-test("a hint stage without media", () => {
-  const stages = [{ media: AUDIO, value: 50 }, { media: null, value: 25 }];
-  assert.deepEqual(missingParts(q({ stages })), ["нет картинки в подсказке 3"]);
+test("an empty hint is named, a hint with only a text is filled", () => {
+  const stages = [
+    { media: AUDIO, text: "", value: 50 },
+    { media: null, text: "  ", value: 25 },
+  ];
+  assert.deepEqual(missingParts(q({ stages })), ["пустая подсказка 2"]);
+  assert.deepEqual(missingParts(q({ stages: [stages[1], stages[0]] })), ["пустая подсказка 1"]);
+  assert.deepEqual(missingParts(q({ stages: [{ media: null, text: "Снят в 1994", value: 25 }] })), []);
   assert.deepEqual(missingParts(q({ stages, is_secret: true })), []);
 });
