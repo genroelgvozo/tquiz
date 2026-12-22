@@ -14,7 +14,8 @@ from sqlmodel import Session
 from app.auth import is_admin_cookie, is_screen_cookie
 from app.config import Settings
 from app.game import store
-from app.game.commands import ApproveRejoin, DeleteTeam, Join, RejectRejoin, parse_admin, parse_team
+from app.game.commands import ApproveRejoin, CancelJoin, DeleteTeam, Join, RejectRejoin, parse_admin, parse_team
+from app.game.constants import TEAM_NAME_MAX
 from app.game.engine import Game, GameError
 from app.game.views import admin_view, screen_view, team_view
 from app.quizdata import load_quiz_data
@@ -177,10 +178,7 @@ class Hub:
         finally:
             async with self.lock:
                 self.unjoined.discard(ws)
-                dropped = [rid for rid, s in self.pending.items() if s is ws]
-                for rid in dropped:
-                    del self.pending[rid]
-                    self._drop_request(rid)
+                dropped = self._drop_pending(ws)
                 gone = [tid for tid, s in self.teams.items() if s is ws]
                 for tid in gone:
                     del self.teams[tid]
@@ -259,6 +257,9 @@ class Hub:
             if isinstance(cmd, Join):
                 await self._join(ws, game, cmd)
                 return
+            if isinstance(cmd, CancelJoin):
+                await self._cancel_join(ws)
+                return
             team_id = next((tid for tid, s in self.teams.items() if s is ws), None)
             if team_id is None:
                 await self._send(ws, self._need_join_message())
@@ -275,9 +276,14 @@ class Hub:
         if any(s is ws for s in self.teams.values()):
             await self._send(ws, {"type": "error", "message": "Вы уже в игре"})
             return
+        # a socket waits for at most one approval: a new name replaces the old request
+        dropped = self._drop_pending(ws)
         try:
             result = game.join(cmd.name)
         except GameError as e:
+            if dropped:
+                self._save()
+                await self._broadcast_admins()
             await self._send(ws, {"type": "error", "message": str(e)})
             return
         if result.status == "joined":
@@ -286,11 +292,27 @@ class Hub:
             await self._send(ws, {"type": "joined", "token": result.token})
         else:
             self.pending[result.request_id] = ws
-            await self._send(ws, {"type": "pending"})
+            await self._send(ws, {"type": "pending", "team_name": game.team(result.team_id).name})
         self._save()
         await self._broadcast()
 
+    async def _cancel_join(self, ws: WebSocket) -> None:
+        if any(s is ws for s in self.teams.values()):
+            return  # the host let it in just before: "joined" is already on its way
+        if self._drop_pending(ws):
+            self._save()
+            await self._broadcast_admins()
+        await self._send(ws, self._need_join_message())
+
     # ---------- internals ----------
+
+    def _drop_pending(self, ws: WebSocket) -> list[str]:
+        """Withdraws the approval requests this socket waits for, so they leave the host's banner."""
+        dropped = [rid for rid, s in self.pending.items() if s is ws]
+        for rid in dropped:
+            del self.pending[rid]
+            self._drop_request(rid)
+        return dropped
 
     async def _bind(self, team_id: str, ws: WebSocket) -> None:
         """A new socket with the same token replaces the old one (e.g. a phone waking up)."""
@@ -332,9 +354,11 @@ class Hub:
         return {"type": "state", "view": screen_view(self.game, self.join_url).model_dump(mode="json")}
 
     def _need_join_message(self) -> dict:
-        message: dict = {"type": "need_join"}
+        """What an unjoined phone may know: only the look of the game, its title and the name limit."""
+        message: dict = {"type": "need_join", "name_max": TEAM_NAME_MAX}
         if self.game is not None:
             message["theme"] = self.game.quiz.theme.model_dump(mode="json")
+            message["quiz_title"] = self.game.quiz.title
         return message
 
     def _team_message(self, team_id: str) -> dict:

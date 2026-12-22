@@ -152,6 +152,14 @@ def test_team_free_view_shows_own_answer_and_options():
             assert v.options == ["x", "y"] and v.number == 2 and v.total == 2 and v.stakes is True
 
 
+def test_team_free_view_has_the_nominal_for_the_stake_label():
+    g = new_game(make_quiz([free_round(1, [q(1, nominal=3)], stakes=True)]))
+    a = g.join("А").team_id
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    assert team_view(g, a).free.nominal == 3
+
+
 def test_team_jeopardy_view_has_bar_seconds():
     g = new_game(make_quiz([jeopardy_round(1, [("К", [q(1)])], buzzer_mode="bar", bar_seconds=7)]))
     a = g.join("А").team_id

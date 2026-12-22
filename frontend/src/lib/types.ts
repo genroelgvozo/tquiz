@@ -317,6 +317,7 @@ export interface TeamFree {
   options: string[];
   extra_field: boolean;
   stakes: boolean;
+  nominal: number;
   input_open: boolean;
   answer: Answer;
   timer: Timer;
@@ -368,10 +369,10 @@ export interface AdminView {
 export type ServerMessage<V> =
   | { type: "state"; view: V | null }
   | { type: "error"; message: string }
-  | { type: "need_join"; theme?: Theme }
+  | { type: "need_join"; theme?: Theme; quiz_title?: string; name_max?: number }
   | { type: "no_game" }
   | { type: "joined"; token: string }
-  | { type: "pending" }
+  | { type: "pending"; team_name?: string }
   | { type: "rejected" }
   | { type: "kicked" }
   | { type: "pong" };
@@ -424,5 +425,6 @@ export type AdminCommand =
 
 export type TeamCommand =
   | { type: "join"; name: string }
+  | { type: "cancel_join" }
   | { type: "buzz" }
   | { type: "answer"; question_id: number; text: string; option: number | null; extra: string; stake: boolean };
