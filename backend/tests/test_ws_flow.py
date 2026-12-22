@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from app.auth import screen_key
+from app.game.constants import TEAM_NAME_MAX
 from app.main import create_app
 from app.ws.hub import screen_sound_status
 
@@ -154,3 +155,71 @@ def test_screen_sound_status_any_on():
     assert screen_sound_status([]) == "none"
     assert screen_sound_status([False, True]) == "on"
     assert screen_sound_status([False]) == "off"
+
+
+def _pending_rejoin(admin_client, adm, old, new):
+    """`old` plays as «А», `new` asks to enter the same team and waits for the host."""
+    recv_until(old, "need_join")
+    old.send_json({"type": "join", "name": "А"})
+    recv_until(old, "joined")
+    recv_until(new, "need_join")
+    new.send_json({"type": "join", "name": "а"})
+    recv_until(new, "pending")
+    return wait_view(adm, lambda v: v["state"]["rejoin_requests"])
+
+
+def test_cancel_join_drops_the_hosts_request(admin_client):
+    qid = build_quiz(admin_client)
+    admin_client.post("/api/game/start", json={"quiz_id": qid})
+    with admin_client.websocket_connect("/ws/admin") as adm, admin_client.websocket_connect(
+        "/ws/team"
+    ) as old, admin_client.websocket_connect("/ws/team") as new:
+        _pending_rejoin(admin_client, adm, old, new)
+        new.send_json({"type": "cancel_join"})
+        assert recv_until(new, "need_join")
+        wait_view(adm, lambda v: v["state"]["rejoin_requests"] == [])
+        new.send_json({"type": "join", "name": "Б"})
+        assert recv_until(new, "joined")["token"]
+        v = wait_view(adm, lambda v: len(v["state"]["teams"]) == 2)
+        assert v["state"]["rejoin_requests"] == []
+
+
+def test_join_with_another_name_while_pending_drops_the_old_request(admin_client):
+    qid = build_quiz(admin_client)
+    admin_client.post("/api/game/start", json={"quiz_id": qid})
+    with admin_client.websocket_connect("/ws/admin") as adm, admin_client.websocket_connect(
+        "/ws/team"
+    ) as old, admin_client.websocket_connect("/ws/team") as new:
+        _pending_rejoin(admin_client, adm, old, new)
+        new.send_json({"type": "join", "name": "Б"})
+        assert recv_until(new, "joined")["token"]
+        v = wait_view(adm, lambda v: len(v["state"]["teams"]) == 2)
+        assert v["state"]["rejoin_requests"] == []
+
+
+def test_cancel_join_after_approval_keeps_the_team(admin_client):
+    """The host let the phone in just before it cancelled: the phone stays in the team."""
+    qid = build_quiz(admin_client)
+    admin_client.post("/api/game/start", json={"quiz_id": qid})
+    with admin_client.websocket_connect("/ws/admin") as adm, admin_client.websocket_connect(
+        "/ws/team"
+    ) as old, admin_client.websocket_connect("/ws/team") as new:
+        v = _pending_rejoin(admin_client, adm, old, new)
+        adm.send_json({"type": "approve_rejoin", "request_id": v["state"]["rejoin_requests"][0]["id"]})
+        token = recv_until(new, "joined")["token"]
+        new.send_json({"type": "cancel_join"})
+        new.send_json({"type": "nope"})  # its error is the first reply: cancel_join sent nothing back
+        assert next(m for m in iter(new.receive_json, None) if m["type"] != "state")["type"] == "error"
+    with admin_client.websocket_connect(f"/ws/team?token={token}") as t:
+        assert recv_until(t, "state")["view"]["team"]["name"] == "А"
+
+
+def test_need_join_carries_quiz_title_and_name_limit_only(admin_client):
+    qid = build_quiz(admin_client)
+    admin_client.post("/api/game/start", json={"quiz_id": qid})
+    with admin_client.websocket_connect("/ws/team") as t:
+        m = recv_until(t, "need_join")
+        assert m["quiz_title"] == "Q"
+        assert m["name_max"] == TEAM_NAME_MAX
+        # an unjoined phone learns nothing else about the game
+        assert set(m) == {"type", "theme", "quiz_title", "name_max"}

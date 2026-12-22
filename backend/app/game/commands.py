@@ -180,6 +180,12 @@ class Join(_Cmd):
     name: str
 
 
+class CancelJoin(_Cmd):
+    """The phone waiting for the host's approval goes back to the name form."""
+
+    type: Literal["cancel_join"] = "cancel_join"
+
+
 class BuzzCmd(_Cmd):
     type: Literal["buzz"] = "buzz"
 
@@ -208,7 +214,7 @@ AdminCommand = Annotated[
     Field(discriminator="type"),
 ]
 
-TeamCommand = Annotated[Union[Join, BuzzCmd, SubmitAnswer], Field(discriminator="type")]
+TeamCommand = Annotated[Union[Join, CancelJoin, BuzzCmd, SubmitAnswer], Field(discriminator="type")]
 
 _admin_adapter: TypeAdapter = TypeAdapter(AdminCommand)
 _team_adapter: TypeAdapter = TypeAdapter(TeamCommand)
