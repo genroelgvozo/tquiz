@@ -59,7 +59,7 @@ test("drawer hint: which round a manual score edit goes to", () => {
 });
 
 test("scoreLine: round and total in a round, the total alone outside", () => {
-  assert.equal(scoreLine({ id: "a", name: "Котики", round_score: 6, total: 0 }), "в туре 6 · всего 0");
+  assert.equal(scoreLine({ id: "a", name: "Котики", round_score: 6, total: 0 }), "в туре 6 · до тура 0");
   assert.equal(scoreLine({ id: "a", name: "Котики", round_score: null, total: 200 }), "всего 200");
 });
 

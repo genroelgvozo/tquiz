@@ -26,10 +26,10 @@ export function teamScore(team: AdminTeam): { main: number; total: number | null
   return team.round_score === null ? { main: team.total, total: null } : { main: team.round_score, total: team.total };
 }
 
-/** The score in words: «в туре 6 · всего 0» in a round, «всего 200» outside one.
- * «всего» counts the closed rounds, so during a round it is the sum before it. */
+/** The score in words: «в туре 6 · до тура 0» in a round, «всего 200» outside one.
+ * The total counts the closed rounds, so during a round it is the sum before the round. */
 export function scoreLine(team: AdminTeam): string {
-  return team.round_score === null ? `всего ${team.total}` : `в туре ${team.round_score} · всего ${team.total}`;
+  return team.round_score === null ? `всего ${team.total}` : `в туре ${team.round_score} · до тура ${team.total}`;
 }
 
 /** The order of the team list: by total, highest first, ties in join order. The total counts closed rounds

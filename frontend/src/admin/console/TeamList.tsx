@@ -42,7 +42,7 @@ export default function TeamList({ view, send, onEdit, guard }: PanelProps & { o
                 {tag}
               </Badge>
             ))}
-            {/* «в туре 6» over «всего 0» in a round, the total alone outside: the words say which is which */}
+            {/* «в туре 6» over «до тура 0» in a round, the total alone outside: the words say which is which */}
             <Box ta="right" flex="none">
               <Text fw={700} fz="lg" lh={1.1}>
                 {total !== null && (
@@ -54,7 +54,7 @@ export default function TeamList({ view, send, onEdit, guard }: PanelProps & { o
               </Text>
               {total !== null && (
                 <Text fz="xs" c="dimmed" lh={1.1}>
-                  всего {total}
+                  до тура {total}
                 </Text>
               )}
             </Box>
