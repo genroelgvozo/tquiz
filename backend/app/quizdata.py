@@ -31,9 +31,10 @@ class Theme(BaseModel):
 
 
 class StageData(BaseModel):
-    """A hint stage of a jeopardy question: its own media and a (usually lower) price."""
+    """A hint stage of a jeopardy question: its own media, an optional text and a (usually lower) price."""
 
     media: MediaRef | None = None
+    text: str = ""  # hidden data until its stage opens
     value: int = 0
 
 
@@ -71,6 +72,10 @@ class QuestionData(BaseModel):
 
     def media_at(self, stage: int) -> MediaRef | None:
         return self.media if stage == 0 else self.stages[stage - 1].media
+
+    def hint_at(self, stage: int) -> str:
+        """The text of a hint stage; the question itself (stage 0) has none."""
+        return self.stages[stage - 1].text if stage > 0 else ""
 
     def media_on_screen(self, stage: int, answer_shown: bool) -> MediaRef | None:
         """The screen shows the answer's own media once the answer is shown, else the media of the stage."""
@@ -158,6 +163,7 @@ def _question_data(q: Question) -> QuestionData:
         stages=[
             StageData(
                 media=media_ref(s["media_filename"], s["media_kind"]) if s.get("media_filename") and s.get("media_kind") else None,
+                text=s.get("text") or "",
                 value=int(s.get("value", 0)),
             )
             for s in q.stages or []

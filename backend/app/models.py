@@ -66,7 +66,7 @@ class Question(SQLModel, table=True):
     # jeopardy
     value: int = 0
     is_secret: bool = False
-    # hint stages 2–3 of a plain question: {"media_filename", "media_kind", "value"}; stage 1 is the question itself
+    # hints 1–2 of a plain question: {"media_filename", "media_kind", "text", "value"}; the question itself is not a hint
     stages: list[dict] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     # free input
     nominal: int = 1

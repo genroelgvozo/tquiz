@@ -410,14 +410,66 @@ def test_screen_and_phone_show_the_current_stage():
     g.apply_admin(OpenCell(question_id=1))
     reveal(g, clock)
     sv = screen_view(g, "u")
-    assert sv.jeopardy.question.title == "Кино · 300 · подсказка 1 из 3" and sv.jeopardy.typing is not None
+    # the question itself is not a hint: hints are numbered from 1
+    assert sv.jeopardy.question.title == "Кино · 300" and sv.jeopardy.typing is not None
+    assert team_view(g, a).jeopardy.label == "Кино · 300"
     g.apply_admin(NextStage())
     reveal(g, clock)
     sv = screen_view(g, "u")
-    assert sv.jeopardy.question.title == "Кино · 200 · подсказка 2 из 3"
+    assert sv.jeopardy.question.title == "Кино · 200 · подсказка 1 из 2"
     assert sv.jeopardy.question.media.url == img2.url and sv.jeopardy.question.answer is None
     assert sv.jeopardy.typing is None
-    assert team_view(g, a).jeopardy.label == "Кино · 200 · подсказка 2 из 3"
+    assert team_view(g, a).jeopardy.label == "Кино · 200 · подсказка 1 из 2"
     g.apply_admin(Reveal())
     sv = screen_view(g, "u")
     assert sv.jeopardy.question.media.url == img2.url and sv.jeopardy.question.answer == question.answer
+
+
+HINT1 = "ТекстПервойПодсказки"
+HINT2 = "ТекстВторойПодсказки"
+
+
+def hint_states():
+    """Two questions with text hints: the first ends on hint 1, the second goes through both."""
+    clock = FakeClock()
+    stages = [StageData(text=HINT1, value=200), StageData(media=IMG, text=HINT2, value=100)]
+    rnd = jeopardy_round(
+        1, [("Кино", [q(1, value=300, stages=stages), q(2, value=400, stages=stages)])], buzzer_mode="instant"
+    )
+    g = new_game(make_quiz([rnd]), clock=clock)
+    a = g.join("А").team_id
+    b = g.join("Б").team_id
+    steps = [
+        StartGame(), StartRound(), SetChooser(team_id=a), OpenCell(question_id=1), ("wait", REVEAL_SECONDS),
+        ("team", a, BuzzCmd()), Judge(correct=False), NextStage(), ("wait", REVEAL_SECONDS), ("team", b, BuzzCmd()),
+        Judge(correct=True), ToBoard(), OpenCell(question_id=2), ("wait", REVEAL_SECONDS), NextStage(),
+        ("wait", REVEAL_SECONDS), NextStage(), ("wait", REVEAL_SECONDS), Reveal(), FinishGame(),
+    ]
+    yield from _play(g, clock, steps)
+
+
+def test_hint_text_reaches_the_screen_only_once_its_stage_opens():
+    shown = set()
+    for g, step in hint_states():
+        j = g.state.jeopardy
+        live = g.state.stage == "jeopardy" and j.question_id is not None and j.phase != "board"
+        open_stage = j.stage if live else 0
+        s = screen_view(g, "u")
+        dumped = s.model_dump_json()
+        assert (HINT1 in dumped) == (open_stage == 1), step
+        assert (HINT2 in dumped) == (open_stage == 2), step
+        if open_stage:
+            assert s.jeopardy.question.hint == (HINT1 if open_stage == 1 else HINT2)
+            shown.add(open_stage)
+        elif s.jeopardy and s.jeopardy.question:
+            assert s.jeopardy.question.hint is None
+        for t in g.state.teams:
+            team = team_view(g, t.id).model_dump_json()
+            assert HINT1 not in team and HINT2 not in team, step
+    assert shown == {1, 2}
+
+
+def test_admin_sees_hint_texts():
+    for g, _ in hint_states():
+        dumped = admin_view(g, "u", set()).model_dump_json()
+        assert HINT1 in dumped and HINT2 in dumped

@@ -72,6 +72,7 @@ class QuestionCreate(BaseModel):
 class StageIn(BaseModel):
     media_filename: str | None = None
     media_kind: Literal["image", "audio"] | None = None
+    text: str = ""
     value: int = 0
 
 
@@ -226,13 +227,14 @@ def _validate_question(q: Question) -> None:
 
 
 def _clean_stage(stage: dict) -> dict:
-    """A stage as stored: all three keys, a stage without a file has no media kind either."""
+    """A stage as stored: all four keys, a stage without a file has no media kind either."""
     filename, kind, value = stage.get("media_filename"), stage.get("media_kind"), stage.get("value", 0)
+    text = stage.get("text") or ""
     if not filename:
-        return {"media_filename": None, "media_kind": None, "value": value}
+        return {"media_filename": None, "media_kind": None, "text": text, "value": value}
     if kind is None:
         raise HTTPException(422, "Не указан тип медиа")
-    return {"media_filename": filename, "media_kind": kind, "value": value}
+    return {"media_filename": filename, "media_kind": kind, "text": text, "value": value}
 
 
 # ---------- quizzes ----------

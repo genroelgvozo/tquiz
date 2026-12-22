@@ -353,14 +353,16 @@ def test_question_stages_saved_validated_and_copied(admin_client):
     url = f"/api/questions/{qn['id']}"
     assert admin_client.patch(url, json={"stages": [{**img, "value": 50}] * 3}).status_code == 422
     assert admin_client.patch(url, json={"stages": [{"media_filename": "x.png", "value": 50}]}).status_code == 422
-    p = admin_client.patch(url, json={"stages": [{**img, "value": 50}, {"value": 25}]}).json()
+    p = admin_client.patch(url, json={"stages": [{**img, "value": 50}, {"value": 25, "text": "Снят в 1994"}]}).json()
     stages = p["quiz"]["rounds"][0]["categories"][0]["questions"][0]["stages"]
     assert [s["value"] for s in stages] == [50, 25]
+    assert [s["text"] for s in stages] == ["", "Снят в 1994"]
     assert stages[0]["media"]["kind"] == "image" and stages[1]["media"] is None
     p = admin_client.patch(url, json={"stages": None, "text": "Кадр"}).json()
     assert len(p["quiz"]["rounds"][0]["categories"][0]["questions"][0]["stages"]) == 2
     copy = admin_client.post(f"/api/quizzes/{qid}/copy").json()["quiz"]
     assert [s["value"] for s in copy["rounds"][0]["categories"][0]["questions"][0]["stages"]] == [50, 25]
+    assert copy["rounds"][0]["categories"][0]["questions"][0]["stages"][1]["text"] == "Снят в 1994"
 
 
 def test_stages_rejected_in_free_round(admin_client):
