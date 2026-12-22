@@ -1,14 +1,14 @@
 import { Anchor, Badge, Box, Group, Paper, Stack, Text, UnstyledButton } from "@mantine/core";
 import { SectionLabel } from "../ui";
-import { canPickChooser, teamScore, teamTags } from "./teams";
+import { canPickChooser, orderedTeams, teamScore, teamTags } from "./teams";
 import type { PanelProps } from "./types";
 import type { Guard } from "./useActionGuard";
 
-/** Compact team list for the action column, in join order (never sorted by score).
- * A click on a row goes through the column's `guard`: a double click on «Показать ответ» must not
- * land on the team row that moves up under the cursor and change the chooser. */
+/** Compact team list for the action column, by total (`orderedTeams`): the order changes between rounds
+ * only, never during one. A click on a row goes through the column's `guard`: a double click on
+ * «Показать ответ» must not land on the team row that moves up under the cursor and change the chooser. */
 export default function TeamList({ view, send, onEdit, guard }: PanelProps & { onEdit: () => void; guard: Guard }) {
-  const { teams } = view.state;
+  const teams = orderedTeams(view.state.teams);
   const online = new Set(view.online_team_ids);
   const pick = canPickChooser(view);
 
@@ -42,13 +42,19 @@ export default function TeamList({ view, send, onEdit, guard }: PanelProps & { o
                 {tag}
               </Badge>
             ))}
+            {/* «в туре 6» over «всего 0» in a round, the total alone outside: the words say which is which */}
             <Box ta="right" flex="none">
               <Text fw={700} fz="lg" lh={1.1}>
+                {total !== null && (
+                  <Text span fz="xs" fw={400} c="dimmed">
+                    в туре{" "}
+                  </Text>
+                )}
                 {main}
               </Text>
               {total !== null && (
                 <Text fz="xs" c="dimmed" lh={1.1}>
-                  итог {total}
+                  всего {total}
                 </Text>
               )}
             </Box>
