@@ -695,10 +695,15 @@
   opacity: 0.9;
 }
 
+/*
+ * Widths in em, not px: the font grows with the screen, so the columns grow with it. A round's column is just wide
+ * enough for a 4-digit score and its two-line title, narrower when there are many rounds; the name takes the rest, up to
+ * 20em, so a long name is cut only when the table already spans 86vw.
+ */
 .scr-standings {
+  --round-w: clamp(3.2em, calc(14em / var(--rounds, 6)), 4.4em);
   border-collapse: collapse;
-  /* cap in em, not px: the font grows with the screen, so the columns must grow with it */
-  width: min(86vw, 30.5em);
+  width: min(86vw, calc(1.5em + var(--rounds, 6) * var(--round-w) + 4.5em + 20em));
   table-layout: fixed;
   font-size: 1.5em;
 }
@@ -739,7 +744,12 @@
 
 .scr-standings th.round,
 .scr-standings td.round {
-  width: calc(62% / var(--rounds, 6));
+  width: var(--round-w);
+}
+
+/* «идёт»: the free-input round being played, its score hidden until it closes */
+.scr-standings td .label.live {
+  font-size: 0.7em;
 }
 
 .scr-standings th.total,
