@@ -270,6 +270,8 @@ export interface ScreenFree {
   total: number;
   timer: Timer;
   question: ScreenQuestion;
+  /** How many teams have an answer to the question; only while input is open, null otherwise. */
+  answered: number | null;
 }
 
 export interface ScreenView {

@@ -123,6 +123,8 @@ class ScreenFree(BaseModel):
     total: int
     timer: Timer
     question: ScreenQuestion
+    # how many teams have an answer to the question, only while input is open; never the answers themselves
+    answered: int | None = None
 
 
 class ScreenView(BaseModel):
@@ -386,6 +388,7 @@ def _screen_free(game: Game, rnd: RoundData) -> ScreenFree:
             highlight_option=current.correct_option if show_answer else None,
             bonus_answer=current.bonus_answer if show_answer and current.bonus > 0 and current.bonus_answer.strip() else None,
         ),
+        answered=freeinput.answered_count(game) if freeinput.input_open(game) else None,
     )
 
 

@@ -744,3 +744,19 @@
 .scr-root .phase-timer.status-paused .phase-timer-label {
   color: var(--text);
 }
+
+/* «Ответили 2 из 3» above the timer: small, at the right end, in the accent once every team has answered */
+.scr-answered {
+  align-self: flex-end;
+  font-size: 0.9em;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.scr-answered b {
+  font-weight: 700;
+}
+
+.scr-answered.all b {
+  color: var(--accent);
+}

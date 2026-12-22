@@ -475,3 +475,56 @@ def test_standings_before_a_round_starts_have_no_current_column():
         if cmd:
             g.apply_admin(cmd)
         assert not any(c.current for c in screen_view(g, "u").standings.columns)
+
+
+# ---------- how many teams answered ----------
+
+
+def _three_teams_free():
+    clock = FakeClock()
+    g = new_game(
+        make_quiz([free_round(1, [q(1, answer=SECRET_ANS), q(2, answer=SECRET_ANS, options=["x", "y"], correct_option=0)], stakes=True)]),
+        clock=clock,
+    )
+    a, b, c = (g.join(n).team_id for n in ("А", "Б", "В"))
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    return g, clock, a, b, c
+
+
+def test_screen_counts_teams_with_an_answer_while_input_is_open():
+    g, clock, a, b, c = _three_teams_free()
+    answered = lambda: screen_view(g, "u").free.answered  # noqa: E731
+    assert answered() == 0
+    g.apply_team(a, SubmitAnswer(text="ответ команды А", stake=True))
+    g.apply_team(b, SubmitAnswer(text="   "))
+    assert answered() == 1
+    g.apply_admin(TimerStart())
+    g.apply_team(b, SubmitAnswer(text="ответ команды Б"))
+    assert answered() == 2
+    g.apply_team(a, SubmitAnswer(text=""))
+    assert answered() == 1
+    g.apply_admin(OpenQuestion(index=1))
+    assert answered() == 0
+    g.apply_team(c, SubmitAnswer(option=1))
+    assert answered() == 1
+    g.apply_admin(DeleteTeam(team_id=c))
+    assert answered() == 0
+    g.apply_admin(OpenQuestion(index=0))
+    g.apply_admin(TimerFinish())
+    assert answered() is None
+    g.apply_admin(StartReview())
+    assert answered() is None
+
+
+def test_answer_count_never_carries_the_answers():
+    g, clock, a, b, c = _three_teams_free()
+    g.apply_team(a, SubmitAnswer(text="ответ команды А", stake=True))
+    g.apply_admin(OpenQuestion(index=1))
+    g.apply_team(b, SubmitAnswer(option=1))
+    free = screen_view(g, "u").free
+    assert free.answered == 1
+    dumped = free.model_dump_json()
+    assert "ответ команды А" not in dumped and "stake" not in dumped and a not in dumped and b not in dumped
+    assert set(free.model_dump()) == {"phase", "number", "total", "timer", "question", "answered"}
+    assert free.question.highlight_option is None and free.question.answer is None

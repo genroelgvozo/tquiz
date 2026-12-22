@@ -19,6 +19,7 @@ import { SoundControls } from "./SoundControls";
 import { useBackgroundMusic } from "./useBackgroundMusic";
 import type { SceneSequence } from "./useSceneSequence";
 import { useBuzzBeep, useScreenAudio } from "./useScreenAudio";
+import { AnsweredCount } from "./views/AnsweredCount";
 import BoardView, { CellExpand } from "./views/BoardView";
 import IntroView from "./views/IntroView";
 import LeaderboardView from "./views/LeaderboardView";
@@ -127,7 +128,12 @@ function sceneContent(seq: SceneSequence, view: ScreenView | null, now: () => nu
                 q={f.question}
                 head={{ main: `Вопрос ${f.number}`, tail: ` из ${f.total}`, layoutId: HEAD_LAYOUT_ID }}
                 entrance={entrance}
-                footer={<PhaseTimerBar timer={f.timer} now={now} />}
+                footer={
+                  <>
+                    <AnsweredCount answered={f.answered} teams={view.teams.length} />
+                    <PhaseTimerBar timer={f.timer} now={now} />
+                  </>
+                }
               />
             </TitleIntro>
           );

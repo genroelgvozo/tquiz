@@ -31,8 +31,13 @@ ANSWER_MAX_LEN = 500
 # ---------- pure helpers ----------
 
 
+def has_answer(answer: Answer | None) -> bool:
+    """The team gave a main answer: some text or an option (the bonus field alone does not count)."""
+    return answer is not None and (bool(answer.text.strip()) or answer.option is not None)
+
+
 def premark(question: QuestionData, answer: Answer | None) -> bool | None:
-    if answer is None or (not answer.text.strip() and answer.option is None):
+    if not has_answer(answer):
         return False
     if question.options:
         return answer.option == question.correct_option
@@ -115,6 +120,12 @@ def review_question(game: "Game") -> QuestionData:
 def input_open(game: "Game") -> bool:
     free = game.state.free
     return free is not None and free.phase == "question" and free.timer.status != "finished"
+
+
+def answered_count(game: "Game") -> int:
+    """How many of the teams have an answer to the current question."""
+    answers = _free(game).answers.get(str(current_question(game).id), {})
+    return sum(1 for team in game.state.teams if has_answer(answers.get(team.id)))
 
 
 def accepts_answers(game: "Game") -> bool:
