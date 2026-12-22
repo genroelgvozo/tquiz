@@ -38,7 +38,8 @@ type Selection = { kind: "round"; id: number } | { kind: "question"; id: number 
 const FORM_TOP = "calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-xs))";
 const FORM_MAX_HEIGHT = "calc(100dvh - var(--app-shell-header-offset, 0rem) - 2.5rem)";
 
-export type Mutate = (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
+/** Sends an editor change; resolves to the new payload, or null when it failed (the error is already shown). */
+export type Mutate = (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) => Promise<EditorPayload | null>;
 
 /** Small icon button for tree rows; stops the click from selecting the row underneath. */
 function RowAction(props: { title?: string; onClick: () => void; children: ReactNode }) {
@@ -76,10 +77,10 @@ export default function QuizEditor() {
     try {
       const p = await api<EditorPayload>(method, path, body);
       setPayload(p);
-      return true;
+      return p;
     } catch (e) {
       notifyApiError(e, "Ошибка сохранения");
-      return false;
+      return null;
     }
   }, []);
 
@@ -409,8 +410,10 @@ export default function QuizEditor() {
                       key={selectedQuestion.id}
                       question={selectedQuestion}
                       round={questionRound}
+                      rounds={quiz.rounds}
                       mutate={mutate}
                       onDeleted={() => setSelection(null)}
+                      onSelect={(questionId) => setSelection({ kind: "question", id: questionId })}
                     />
                   )}
                   {!selectedRound && !selectedQuestion && <Text c="dimmed">Выберите тур или вопрос слева.</Text>}

@@ -99,13 +99,18 @@ function autoTimerChoice(value: boolean | null): AutoTimerChoice {
 export default function QuestionForm({
   question,
   round,
+  rounds,
   mutate,
   onDeleted,
+  onSelect,
 }: {
   question: QuestionData;
   round: RoundData;
+  /** All rounds of the quiz: a free-input question can move to another free-input round. */
+  rounds: RoundData[];
   mutate: Mutate;
   onDeleted: () => void;
+  onSelect: (questionId: number) => void;
 }) {
   const path = `/api/questions/${question.id}`;
   const patch = (body: Record<string, unknown>) => mutate("PATCH", path, body);
@@ -181,6 +186,17 @@ export default function QuestionForm({
       defaultValue={question[key]}
       onBlur={(e) => Number(e.currentTarget.value) !== question[key] && patch({ [key]: Number(e.currentTarget.value) })}
     />
+  );
+
+  // a free-input question is copied right after itself and the copy is selected; it moves to the end of another round
+  const duplicate = async () => {
+    const before = new Set(round.questions.map((q) => q.id));
+    const payload = await mutate("POST", `${path}/duplicate`);
+    const copy = payload?.quiz.rounds.find((r) => r.id === round.id)?.questions.find((q) => !before.has(q.id));
+    if (copy) onSelect(copy.id);
+  };
+  const moveTargets = rounds.flatMap((r, i) =>
+    r.kind === "free" && r.id !== round.id ? [{ value: String(r.id), label: `${i + 1}. ${r.title || "Без названия"}` }] : [],
   );
 
   return (
@@ -345,6 +361,22 @@ export default function QuestionForm({
       )}
 
       <Group>
+        {!isJeopardy && (
+          <>
+            <Button variant="default" onClick={duplicate}>
+              Дублировать
+            </Button>
+            {moveTargets.length > 0 && (
+              <Select
+                aria-label="Перенести в тур"
+                placeholder="Перенести в тур…"
+                data={moveTargets}
+                value={null}
+                onChange={(v) => v && mutate("POST", `${path}/move-to-round`, { round_id: Number(v) })}
+              />
+            )}
+          </>
+        )}
         <Button
           color="red"
           variant="outline"
