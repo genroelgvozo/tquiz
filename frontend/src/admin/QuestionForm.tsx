@@ -6,18 +6,18 @@ import {
   Group,
   Image,
   Input,
-  NumberInput,
   Radio,
+  SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
-  Textarea,
   TextInput,
 } from "@mantine/core";
 import { useRef, useState } from "react";
 import { uploadMedia } from "../lib/api";
 import { nextStageValue } from "../lib/stages";
 import type { MediaKind, MediaRef, QuestionData, RoundData, StageData } from "../lib/types";
+import { AutoNumberInput, AutoTextarea, useDebouncedSave } from "./autosave";
 import { confirmDialog } from "./dialogs";
 import { notifyApiError } from "./notify";
 import type { Mutate } from "./QuizEditor";
@@ -32,7 +32,7 @@ function MediaThumb({ media }: { media: MediaRef }) {
   return media.kind === "image" ? (
     <Image src={media.url} alt="" maw={260} mah={160} w="auto" fit="contain" radius="sm" />
   ) : (
-    <audio controls src={media.url} preload="none" />
+    <audio controls src={media.url} preload="metadata" />
   );
 }
 
@@ -113,7 +113,8 @@ export default function QuestionForm({
   onSelect: (questionId: number) => void;
 }) {
   const path = `/api/questions/${question.id}`;
-  const patch = (body: Record<string, unknown>) => mutate("PATCH", path, body);
+  // true when saved: what the autosaving fields need
+  const patch = (body: Record<string, unknown>) => mutate("PATCH", path, body).then((p) => p !== null);
   const isJeopardy = round.kind === "jeopardy";
 
   // options are edited locally and saved as a whole (server validates 2–4 non-empty)
@@ -154,42 +155,55 @@ export default function QuestionForm({
     }
   };
 
-  const saveOptions = (next: string[], nextCorrect: number | null) => {
-    const filled = next.map((o) => o.trim());
-    if (filled.length > 0 && (filled.length < 2 || filled.some((o) => !o))) return; // wait until valid
-    patch({ options: filled, correct_option: filled.length ? nextCorrect : null });
+  // the options go as a whole list once it is valid (2–4, none empty): typing saves after a pause, a click at once
+  const optionsSaver = useDebouncedSave<{ options: string[]; correct: number | null }>(
+    ({ options: next, correct: nextCorrect }) => {
+      const filled = next.map((o) => o.trim());
+      if (filled.length > 0 && (filled.length < 2 || filled.some((o) => !o))) return undefined; // wait until valid
+      return patch({ options: filled, correct_option: filled.length ? nextCorrect : null });
+    },
+  );
+  const saveOptions = (next: string[], nextCorrect: number | null, now = false) => {
+    optionsSaver.schedule({ options: next, correct: nextCorrect });
+    if (now) void optionsSaver.flush();
   };
 
-  const textField = (label: string, key: "text" | "answer" | "bonus_answer" | "alt_answers", rows = 3) => (
-    <Textarea
+  // Field helpers: each field saves itself while typed (see autosave.tsx). A new field built the same way autosaves too.
+  const textField = (label: string, key: "text" | "answer" | "bonus_answer" | "alt_answers", rows = 3, description?: string) => (
+    <AutoTextarea
       label={label}
+      description={description}
       rows={rows}
       resize="vertical"
-      defaultValue={question[key]}
-      onBlur={(e) => e.target.value !== question[key] && patch({ [key]: e.target.value })}
+      value={question[key]}
+      onSave={(v) => patch({ [key]: v })}
     />
   );
 
   const optionalNumber = (label: string, key: "discuss_seconds" | "input_seconds", fallback: number) => (
-    <NumberInput
+    <AutoNumberInput
       label={label}
       min={0}
+      max={3600}
+      clampBehavior="strict"
+      allowDecimal={false}
+      allowNegative={false}
       placeholder={`как в туре (${fallback})`}
-      defaultValue={question[key] ?? ""}
-      onBlur={(e) => {
-        const raw = e.currentTarget.value.trim();
-        const v = raw === "" ? null : Number(raw);
-        if (v !== question[key]) patch({ [key]: v });
-      }}
+      value={question[key] ?? ""}
+      // empty: as in the round
+      onSave={(v) => (typeof v === "number" ? patch({ [key]: v }) : v === "" ? patch({ [key]: null }) : undefined)}
     />
   );
 
   const integerField = (label: string, key: "value" | "nominal" | "bonus", min?: number) => (
-    <NumberInput
+    <AutoNumberInput
       label={label}
       min={min}
-      defaultValue={question[key]}
-      onBlur={(e) => Number(e.currentTarget.value) !== question[key] && patch({ [key]: Number(e.currentTarget.value) })}
+      allowDecimal={false}
+      allowNegative={min === undefined}
+      value={question[key]}
+      // an empty field saves nothing and shows the saved number again on blur
+      onSave={(v) => (typeof v === "number" ? patch({ [key]: v }) : undefined)}
     />
   );
 
@@ -206,31 +220,17 @@ export default function QuestionForm({
 
   return (
     <Stack>
-      <Box>
-        <SectionLabel>Вопрос</SectionLabel>
-        {isJeopardy ? (
-          <SimpleGrid cols={2}>
-            <Select
-              label="Тип"
-              data={QUESTION_TYPES}
-              allowDeselect={false}
-              value={question.is_secret ? "secret" : "normal"}
-              onChange={(v) => patch({ is_secret: v === "secret" })}
-            />
-            {integerField("Стоимость", "value")}
-          </SimpleGrid>
-        ) : (
-          <SimpleGrid cols={2}>
-            {integerField("Номинал", "nominal", 0)}
-            {integerField("Бонус", "bonus", 0)}
-          </SimpleGrid>
-        )}
-      </Box>
-
       {textField("Текст вопроса", "text", 4)}
-      {textField("Правильный ответ (видишь только ты)", "answer", 2)}
+      {textField(
+        "Правильный ответ (видишь только ты)",
+        "answer",
+        2,
+        // with options the marked one is the answer; this text, if any, is what the screen shows as the answer
+        options.length > 0
+          ? "Необязательно, правильным считается отмеченный вариант. Если заполнить, экран покажет этот текст как ответ"
+          : undefined,
+      )}
       {!isJeopardy && options.length === 0 && textField("Тоже засчитывать (по одному в строке)", "alt_answers", 3)}
-      {!isJeopardy && question.bonus > 0 && textField("Доп. ответ (видишь только ты)", "bonus_answer", 2)}
 
       <QuestionMedia
         label="Медиа (картинка или аудио)"
@@ -243,6 +243,23 @@ export default function QuestionForm({
         onChange={(file) => patch({ answer_media_filename: file?.filename ?? null, answer_media_kind: file?.kind ?? null })}
       />
 
+      {isJeopardy && (
+        <Box>
+          <SectionLabel>Настройки</SectionLabel>
+          <SimpleGrid cols={2}>
+            <Input.Wrapper label="Тип">
+              <SegmentedControl
+                fullWidth
+                data={QUESTION_TYPES}
+                value={question.is_secret ? "secret" : "normal"}
+                onChange={(v) => patch({ is_secret: v === "secret" })}
+              />
+            </Input.Wrapper>
+            {integerField("Стоимость", "value")}
+          </SimpleGrid>
+        </Box>
+      )}
+
       {isJeopardy && !question.is_secret && (
         <Box>
           <SectionLabel>Подсказки</SectionLabel>
@@ -251,14 +268,12 @@ export default function QuestionForm({
               // the count is in the key: after a removal the rows remount with fresh prices
               <Stack key={`${stages.length}-${i}`} gap="xs">
                 <Group gap="xs" align="end">
-                  <NumberInput
+                  <AutoNumberInput
                     label={`Подсказка ${i + 1}, стоимость`}
                     w={180}
-                    defaultValue={stage.value}
-                    onBlur={(e) => {
-                      const value = Number(e.currentTarget.value);
-                      if (value !== stage.value) changeStage(i, { value });
-                    }}
+                    allowDecimal={false}
+                    value={stage.value}
+                    onSave={(v) => (typeof v === "number" ? changeStage(i, { value: v }) : undefined)}
                   />
                   <FileButton accept={MEDIA_ACCEPT} onChange={(file) => onStageUpload(i, file)}>
                     {(props) => (
@@ -282,13 +297,13 @@ export default function QuestionForm({
                     ✕
                   </ActionIcon>
                 </Group>
-                <Textarea
+                <AutoTextarea
                   aria-label={`Подсказка ${i + 1}, текст`}
                   placeholder="Текст подсказки (необязательно, покажется на экране вместе с файлом)"
                   rows={2}
                   resize="vertical"
-                  defaultValue={stage.text}
-                  onBlur={(e) => e.target.value !== stage.text && changeStage(i, { text: e.target.value })}
+                  value={stage.text}
+                  onSave={(v) => changeStage(i, { text: v })}
                 />
                 {stage.media && <MediaThumb media={stage.media} />}
               </Stack>
@@ -324,15 +339,19 @@ export default function QuestionForm({
                     checked={correct === i}
                     onChange={() => {
                       setCorrect(i);
-                      saveOptions(options, i);
+                      saveOptions(options, i, true);
                     }}
                   />
                   <TextInput
                     flex={1}
                     value={opt}
                     placeholder={`Вариант ${String.fromCharCode(65 + i)}`}
-                    onChange={(e) => setOptions(options.map((o, j) => (j === i ? e.currentTarget.value : o)))}
-                    onBlur={() => saveOptions(options, correct)}
+                    onChange={(e) => {
+                      const next = options.map((o, j) => (j === i ? e.currentTarget.value : o));
+                      setOptions(next);
+                      saveOptions(next, correct);
+                    }}
+                    onBlur={() => void optionsSaver.flush()}
                   />
                   <ActionIcon
                     variant="subtle"
@@ -344,7 +363,7 @@ export default function QuestionForm({
                       const nextCorrect = correct === null || correct === i ? null : correct > i ? correct - 1 : correct;
                       setOptions(next);
                       setCorrect(nextCorrect);
-                      if (next.length === 0 || next.length >= 2) saveOptions(next, nextCorrect);
+                      saveOptions(next, nextCorrect, true);
                     }}
                   >
                     ✕
@@ -360,21 +379,32 @@ export default function QuestionForm({
               )}
             </Stack>
           </Input.Wrapper>
-          <SimpleGrid cols={2}>
-            {optionalNumber("Своё время обсуждения, с", "discuss_seconds", round.discuss_seconds)}
-            {optionalNumber("Своё время ввода, с", "input_seconds", round.input_seconds)}
-            <Select
-              label="Запуск таймера"
-              allowDeselect={false}
-              data={[
-                { value: "round", label: `как в туре (${round.auto_timer ? "сразу" : "вручную"})` },
-                { value: "auto", label: "сразу" },
-                { value: "manual", label: "вручную" },
-              ]}
-              value={autoTimerChoice(question.auto_timer)}
-              onChange={(v) => v && patch({ auto_timer: AUTO_TIMER_VALUE[v as AutoTimerChoice] })}
-            />
-          </SimpleGrid>
+          <Box>
+            <SectionLabel>Настройки</SectionLabel>
+            <Stack>
+              <SimpleGrid cols={2}>
+                {integerField("Номинал", "nominal", 0)}
+                {integerField("Бонус", "bonus", 0)}
+              </SimpleGrid>
+              {/* right under the bonus: setting one makes the field appear without moving the bonus itself */}
+              {question.bonus > 0 && textField("Доп. ответ (видишь только ты)", "bonus_answer", 2)}
+              <SimpleGrid cols={2}>
+                {optionalNumber("Своё время обсуждения, с", "discuss_seconds", round.discuss_seconds)}
+                {optionalNumber("Своё время ввода, с", "input_seconds", round.input_seconds)}
+                <Select
+                  label="Запуск таймера"
+                  allowDeselect={false}
+                  data={[
+                    { value: "round", label: `как в туре (${round.auto_timer ? "сразу" : "вручную"})` },
+                    { value: "auto", label: "сразу" },
+                    { value: "manual", label: "вручную" },
+                  ]}
+                  value={autoTimerChoice(question.auto_timer)}
+                  onChange={(v) => v && patch({ auto_timer: AUTO_TIMER_VALUE[v as AutoTimerChoice] })}
+                />
+              </SimpleGrid>
+            </Stack>
+          </Box>
         </>
       )}
 

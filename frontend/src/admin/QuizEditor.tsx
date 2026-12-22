@@ -5,22 +5,24 @@ import {
   Badge,
   Box,
   Button,
+  Divider,
   Fieldset,
   FileButton,
-  Grid,
+  Flex,
   Group,
   NavLink,
   Paper,
   ScrollArea,
+  SimpleGrid,
   Stack,
   Text,
-  TextInput,
 } from "@mantine/core";
 import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
-import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, uploadMedia } from "../lib/api";
 import type { EditorPayload, QuestionData, RoundData } from "../lib/types";
+import { AutoTextInput, SaveIndicator, SaveTrackerContext, type SaveTracker } from "./autosave";
 import { confirmDialog, newRoundDialog, promptDialog } from "./dialogs";
 import { notifyApiError, notifyError } from "./notify";
 import QuestionForm from "./QuestionForm";
@@ -29,14 +31,17 @@ import { moveItem } from "./reorder";
 import QuizAppearance from "./QuizAppearance";
 import RoundSettings from "./RoundSettings";
 import { ROUND_KINDS } from "./roundKinds";
+import { INITIAL_SAVE_STATE, saveReducer } from "./saving";
 import { startGame } from "./startGame";
 import { SectionLabel } from "./ui";
 
 type Selection = { kind: "round"; id: number } | { kind: "question"; id: number } | null;
 
-/** The form column sticks just under the app header; on a wide screen the form scrolls inside its frame. */
-const FORM_TOP = "calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-xs))";
-const FORM_MAX_HEIGHT = "calc(100dvh - var(--app-shell-header-offset, 0rem) - 2.5rem)";
+/** On a wide screen the editor fits the window under the app header: the page does not scroll, its two columns do. */
+const EDITOR_HEIGHT = "calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--app-shell-padding, 0rem))";
+
+/** Cells in a row of a jeopardy theme in the tree: five values and «+». */
+const JEOPARDY_GRID_COLS = 6;
 
 /** Sends an editor change; resolves to the new payload, or null when it failed (the error is already shown). */
 export type Mutate = (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) => Promise<EditorPayload | null>;
@@ -73,15 +78,67 @@ export default function QuizEditor() {
   }, [quizId]);
   useEffect(load, [load]);
 
-  const mutate: Mutate = useCallback(async (method, path, body) => {
-    try {
-      const p = await api<EditorPayload>(method, path, body);
-      setPayload(p);
-      return p;
-    } catch (e) {
-      notifyApiError(e, "Ошибка сохранения");
-      return null;
-    }
+  const [saveState, dispatchSave] = useReducer(saveReducer, INITIAL_SAVE_STATE);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const unloading = useRef(false);
+
+  /**
+   * Every change goes through here, one request at a time: the server's answers arrive in the order the
+   * changes were made, so an older payload never replaces a newer one. Returns the new payload, null on error.
+   */
+  const request = useCallback(
+    (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown, fallback = "Ошибка сохранения") => {
+      const run = async (): Promise<EditorPayload | null> => {
+        dispatchSave({ type: "sent" });
+        try {
+          const p = await api<EditorPayload>(method, path, body, { keepalive: unloading.current });
+          setPayload(p);
+          dispatchSave({ type: "done", ok: true });
+          return p;
+        } catch (e) {
+          notifyApiError(e, fallback);
+          dispatchSave({ type: "done", ok: false });
+          return null;
+        }
+      };
+      // the page is going away: no waiting in the queue, the request has to start now
+      if (unloading.current) return run();
+      const result = queue.current.then(run);
+      queue.current = result;
+      return result;
+    },
+    [],
+  );
+
+  const mutate: Mutate = useCallback((method, path, body) => request(method, path, body), [request]);
+
+  // fields report the edits waiting for their timer and flush them when the page unloads
+  const waiting = useRef(new Set<object>());
+  const flushes = useRef(new Set<() => void>());
+  const tracker = useMemo<SaveTracker>(
+    () => ({
+      setWaiting(key, isWaiting) {
+        const set = waiting.current;
+        const before = set.size;
+        if (isWaiting) set.add(key);
+        else set.delete(key);
+        if (set.size !== before) dispatchSave({ type: "waiting", count: set.size });
+      },
+      register(flush) {
+        flushes.current.add(flush);
+        return () => flushes.current.delete(flush);
+      },
+    }),
+    [],
+  );
+  useEffect(() => {
+    const onHide = () => {
+      unloading.current = true;
+      for (const flush of flushes.current) flush();
+      unloading.current = false;
+    };
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
   }, []);
 
   /** Drag and drop of a free-input question: the list shows the new order at once, the server's answer replaces it. */
@@ -105,20 +162,37 @@ export default function QuizEditor() {
     selection?.kind === "round" ? quiz.rounds.find((r) => r.id === selection.id) : undefined;
   let selectedQuestion: QuestionData | undefined;
   let questionRound: RoundData | undefined;
+  // the form panel's caption: where the selected item is
+  let panelTitle = "";
+  if (selectedRound) panelTitle = `Тур ${quiz.rounds.indexOf(selectedRound) + 1} · ${ROUND_KINDS[selectedRound.kind].title}`;
   if (selection?.kind === "question") {
-    for (const r of quiz.rounds) {
-      const all = r.kind === "jeopardy" ? r.categories.flatMap((c) => c.questions) : r.questions;
-      const found = all.find((q) => q.id === selection.id);
-      if (found) {
-        selectedQuestion = found;
+    quiz.rounds.forEach((r, ri) => {
+      if (r.kind === "jeopardy") {
+        for (const c of r.categories) {
+          const found = c.questions.find((q) => q.id === selection.id);
+          if (!found) continue;
+          selectedQuestion = found;
+          questionRound = r;
+          panelTitle = `Тур ${ri + 1} · ${c.name || "Без названия"} · ${found.value}`;
+        }
+      } else {
+        const qi = r.questions.findIndex((q) => q.id === selection.id);
+        if (qi < 0) return;
+        selectedQuestion = r.questions[qi];
         questionRound = r;
+        panelTitle = `Тур ${ri + 1} · вопрос ${qi + 1}`;
       }
-    }
+    });
   }
 
   const addRound = async () => {
     const choice = await newRoundDialog();
-    if (choice) await mutate("POST", `/api/quizzes/${quizId}/rounds`, choice);
+    if (!choice) return;
+    const before = new Set(quiz.rounds.map((r) => r.id));
+    const p = await request("POST", `/api/quizzes/${quizId}/rounds`, choice);
+    // the new round opens in the form at once
+    const created = p?.quiz.rounds.find((r) => !before.has(r.id));
+    if (created) setSelection({ kind: "round", id: created.id });
   };
 
   const renameCategory = async (categoryId: number, current: string) => {
@@ -145,18 +219,11 @@ export default function QuizEditor() {
     const before = new Set(
       (round.kind === "jeopardy" ? round.categories.flatMap((c) => c.questions) : round.questions).map((q) => q.id),
     );
-    try {
-      const p = await api<EditorPayload>("POST", `/api/rounds/${round.id}/questions`, {
-        category_id: categoryId ?? null,
-      });
-      setPayload(p);
-      const r = p.quiz.rounds.find((x) => x.id === round.id);
-      const all = r ? (r.kind === "jeopardy" ? r.categories.flatMap((c) => c.questions) : r.questions) : [];
-      const created = all.find((q) => !before.has(q.id));
-      if (created) setSelection({ kind: "question", id: created.id });
-    } catch (e) {
-      notifyApiError(e, "Ошибка");
-    }
+    const p = await request("POST", `/api/rounds/${round.id}/questions`, { category_id: categoryId ?? null }, "Ошибка");
+    const r = p?.quiz.rounds.find((x) => x.id === round.id);
+    const all = r ? (r.kind === "jeopardy" ? r.categories.flatMap((c) => c.questions) : r.questions) : [];
+    const created = all.find((q) => !before.has(q.id));
+    if (created) setSelection({ kind: "question", id: created.id });
   };
 
   const uploadLogo = async (file: File | null) => {
@@ -181,8 +248,8 @@ export default function QuizEditor() {
     }
   };
 
-  return (
-    <Stack>
+  const editor = (
+    <Stack h={{ md: EDITOR_HEIGHT }}>
       {locked && (
         <Alert color="yellow" variant="light">
           Идёт игра — редактирование недоступно
@@ -191,18 +258,16 @@ export default function QuizEditor() {
 
       <Group wrap="nowrap">
         <Avatar src={quiz.logo?.url} size={40} />
-        <TextInput
-          key={quiz.title}
+        <AutoTextInput
           flex={1}
           miw={120}
           size="md"
+          maxLength={200}
           disabled={locked}
-          defaultValue={quiz.title}
+          value={quiz.title}
           styles={{ input: { fontSize: "var(--mantine-font-size-xl)", fontWeight: 700 } }}
-          onBlur={(e) => {
-            const title = e.target.value.trim();
-            if (title && title !== quiz.title) mutate("PATCH", `/api/quizzes/${quizId}`, { title });
-          }}
+          // a quiz always has a title: an empty field saves nothing and shows the saved one on blur
+          onSave={(v) => (v.trim() ? mutate("PATCH", `/api/quizzes/${quizId}`, { title: v.trim() }).then((p) => p !== null) : undefined)}
         />
         <FileButton accept="image/*" onChange={uploadLogo} disabled={locked}>
           {(props) => (
@@ -223,16 +288,20 @@ export default function QuizEditor() {
         <Button onClick={start}>Начать игру</Button>
       </Group>
 
-      <Paper withBorder p="md">
+      <Paper withBorder px="md" py="sm">
         <QuizAppearance quiz={quiz} locked={locked} mutate={mutate} />
       </Paper>
 
-      <Grid align="flex-start">
-        <Grid.Col span={{ base: 12, md: 4 }}>
-          <Fieldset variant="unstyled" disabled={locked} m={0}>
-            <Paper withBorder p="sm">
-              <SectionLabel>Туры</SectionLabel>
-              <Stack gap="sm">
+      {/* one scroll per column; the scrollbar takes its own room and never covers a button */}
+      <Flex flex={{ md: 1 }} mih={0} gap="md" direction={{ base: "column", md: "row" }}>
+        <Fieldset variant="unstyled" disabled={locked} m={0} flex={{ md: 1 }} miw={0}>
+          <Paper withBorder h="100%" component={Stack} gap={0}>
+            <Group px="md" py="xs">
+              <SectionLabel mb={0}>Туры</SectionLabel>
+            </Group>
+            <Divider />
+            <ScrollArea flex={1} mih={0} scrollbars="y" offsetScrollbars="present">
+              <Stack gap="sm" p="sm">
                 {quiz.rounds.map((r, i) => (
                   <div key={r.id}>
                     <NavLink
@@ -290,7 +359,8 @@ export default function QuizEditor() {
                                   ✕
                                 </RowAction>
                               </Group>
-                              <Group gap={4} px="sm" pb="xs">
+                              {/* equal columns, the marks on a line of their own: a cell never changes its size */}
+                              <SimpleGrid cols={JEOPARDY_GRID_COLS} spacing={4} verticalSpacing={4} px="sm" pb="xs">
                                 {c.questions.map((q) => {
                                   const missing = missingParts(q);
                                   const selected = isSelected("question", q.id);
@@ -299,6 +369,9 @@ export default function QuizEditor() {
                                     <Button
                                       key={q.id}
                                       size="compact-sm"
+                                      h="auto"
+                                      px={0}
+                                      py={2}
                                       variant={selected ? "filled" : incomplete ? "light" : "default"}
                                       color={incomplete ? "orange" : undefined}
                                       // a light button has no border of its own: the secret's dash takes the text colour
@@ -306,16 +379,21 @@ export default function QuizEditor() {
                                       title={missing.length > 0 ? `Не заполнено: ${missing.join(", ")}` : q.text}
                                       onClick={() => setSelection({ kind: "question", id: q.id })}
                                     >
-                                      {q.value}
-                                      {q.is_secret ? " 🎁" : ""}
-                                      {q.media ? (q.media.kind === "audio" ? " ♪" : " ▣") : ""}
+                                      <Stack gap={0} align="center">
+                                        <span>{q.value}</span>
+                                        <Text span fz={11} lh="14px" h={14}>
+                                          {[q.is_secret && "🎁", q.media && (q.media.kind === "audio" ? "♪" : "▣")]
+                                            .filter(Boolean)
+                                            .join(" ")}
+                                        </Text>
+                                      </Stack>
                                     </Button>
                                   );
                                 })}
-                                <Button size="compact-sm" variant="default" onClick={() => addQuestion(r, c.id)}>
+                                <Button size="compact-sm" h="auto" variant="default" onClick={() => addQuestion(r, c.id)}>
                                   +
                                 </Button>
-                              </Group>
+                              </SimpleGrid>
                             </div>
                           ))}
                           <AddButton onClick={() => addCategory(r.id)}>+ тема</AddButton>
@@ -386,16 +464,26 @@ export default function QuizEditor() {
                   + тур
                 </Button>
               </Stack>
-            </Paper>
-          </Fieldset>
-        </Grid.Col>
+            </ScrollArea>
+          </Paper>
+        </Fieldset>
 
-        {/* the form follows the page down: a question far down the tree does not leave its form at the top */}
-        <Grid.Col span={{ base: 12, md: 8 }} pos={{ base: "static", md: "sticky" }} top={FORM_TOP}>
-          <Fieldset variant="unstyled" disabled={locked} m={0}>
-            <Paper withBorder>
+        <Fieldset variant="unstyled" disabled={locked} m={0} flex={{ md: 2 }} miw={0}>
+          <Paper withBorder h="100%">
+            <Stack h="100%" gap={0}>
+              <Group justify="space-between" wrap="nowrap" px="md" py="xs">
+                <SectionLabel mb={0}>{panelTitle || "Редактор"}</SectionLabel>
+                <SaveIndicator state={saveState} />
+              </Group>
+              <Divider />
               {/* a new selection starts at the top of its form */}
-              <ScrollArea.Autosize key={selection ? `${selection.kind}-${selection.id}` : "none"} mah={{ md: FORM_MAX_HEIGHT }}>
+              <ScrollArea
+                key={selection ? `${selection.kind}-${selection.id}` : "none"}
+                flex={1}
+                mih={0}
+                scrollbars="y"
+                offsetScrollbars="present"
+              >
                 <Box p="md">
                   {selectedRound && (
                     <RoundSettings
@@ -418,13 +506,15 @@ export default function QuizEditor() {
                   )}
                   {!selectedRound && !selectedQuestion && <Text c="dimmed">Выберите тур или вопрос слева.</Text>}
                 </Box>
-              </ScrollArea.Autosize>
-            </Paper>
-          </Fieldset>
-        </Grid.Col>
-      </Grid>
+              </ScrollArea>
+            </Stack>
+          </Paper>
+        </Fieldset>
+      </Flex>
     </Stack>
   );
+  // the fields report their edits for the save status and get flushed when the page unloads
+  return <SaveTrackerContext.Provider value={tracker}>{editor}</SaveTrackerContext.Provider>;
 }
 
 function AddButton(props: { onClick: () => void; children: ReactNode }) {
