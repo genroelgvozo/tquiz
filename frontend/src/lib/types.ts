@@ -369,7 +369,7 @@ export interface AdminView {
 export type ServerMessage<V> =
   | { type: "state"; view: V | null }
   | { type: "error"; message: string }
-  | { type: "need_join"; theme?: Theme }
+  | { type: "need_join"; theme?: Theme; quiz_title?: string; name_max?: number }
   | { type: "no_game" }
   | { type: "joined"; token: string }
   | { type: "pending"; team_name?: string }

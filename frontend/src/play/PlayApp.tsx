@@ -17,6 +17,7 @@ export default function PlayApp() {
   const [view, setView] = useState<TeamView | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
+  const [joinInfo, setJoinInfo] = useState<{ quizTitle: string; nameMax?: number }>({ quizTitle: "" });
   // the name this phone asked for: the waiting and the rejected screens speak about it
   const [joinName, setJoinName] = useState("");
 
@@ -37,6 +38,7 @@ export default function PlayApp() {
       case "need_join":
         saveToken("");
         setTheme(m.theme ?? DEFAULT_THEME);
+        setJoinInfo({ quizTitle: m.quiz_title ?? "", nameMax: m.name_max });
         // a reconnect must not hide why this phone is out of the game
         setMode((prev) => (prev === "kicked" || prev === "rejected" ? prev : "need_join"));
         break;
@@ -102,6 +104,8 @@ export default function PlayApp() {
   } else if (mode === "need_join") {
     body = (
       <JoinView
+        quizTitle={joinInfo.quizTitle}
+        nameMax={joinInfo.nameMax}
         message={message}
         onJoin={(name) => {
           setJoinName(name);

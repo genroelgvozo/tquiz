@@ -85,6 +85,22 @@
   font-size: 20px;
 }
 
+.play-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.play-counter {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: right;
+}
+
+.play-counter.full {
+  color: var(--danger);
+}
+
 .play-error {
   color: var(--danger);
   font-size: 14px;
