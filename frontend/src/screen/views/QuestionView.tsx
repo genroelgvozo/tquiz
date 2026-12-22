@@ -113,7 +113,7 @@ export function QuestionBody({
             Ответ: <span className="scr-accent">{q.answer}</span>
             {q.bonus_answer !== null && (
               <div>
-                Доп.: <span className="scr-accent">{q.bonus_answer}</span>
+                <span className="scr-accent">{q.bonus_answer}</span>
               </div>
             )}
           </motion.div>

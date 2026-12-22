@@ -146,7 +146,7 @@ const textStep = {
   dim: { opacity: 0.55, scale: 0.9, transition: { duration: 0.3, ease: "easeOut" } },
 } satisfies Variants;
 
-/** «Отвечает: …»: pops up, slides aside when it goes. */
+/** «Отвечают: …»: pops up, slides aside when it goes. */
 const who = {
   hidden: pop.hidden,
   visible: { ...pop.visible, transition: { ...pop.visible.transition, duration: 0.45 } },

@@ -400,7 +400,7 @@ def _revealed_answer(question: QuestionData) -> str:
     if question.answer.strip():
         return question.answer
     if question.options and question.correct_option is not None:
-        return f"{chr(65 + question.correct_option)}. {question.options[question.correct_option]}"
+        return question.options[question.correct_option]
     return question.answer
 
 

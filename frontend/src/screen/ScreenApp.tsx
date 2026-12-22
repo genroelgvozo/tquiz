@@ -107,7 +107,7 @@ function sceneContent(seq: SceneSequence, view: ScreenView | null, now: () => nu
                             animate="visible"
                             exit="exit"
                           >
-                            Отвечает: {answering.name}
+                            Отвечают: {answering.name}
                           </motion.div>
                         )}
                       </AnimatePresence>

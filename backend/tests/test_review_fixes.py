@@ -73,7 +73,7 @@ def test_screen_review_shows_correct_option_when_answer_text_empty():
     g.apply_admin(StartRound())
     g.apply_admin(StartReview())
     g.apply_admin(ReviewShowAnswer())
-    assert screen_view(g, "u").free.question.answer == "B. Саврасов"
+    assert screen_view(g, "u").free.question.answer == "Саврасов"
 
 
 # ---------- WS-level: I3 stale rejoin, heartbeat; m4 (re-graded) restore ----------
