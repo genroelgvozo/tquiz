@@ -7,6 +7,7 @@ import {
   Image,
   Input,
   Radio,
+  SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
@@ -195,30 +196,16 @@ export default function QuestionForm({
 
   return (
     <Stack>
-      <Box>
-        <SectionLabel>Вопрос</SectionLabel>
-        {isJeopardy ? (
-          <SimpleGrid cols={2}>
-            <Select
-              label="Тип"
-              data={QUESTION_TYPES}
-              allowDeselect={false}
-              value={question.is_secret ? "secret" : "normal"}
-              onChange={(v) => patch({ is_secret: v === "secret" })}
-            />
-            {integerField("Стоимость", "value")}
-          </SimpleGrid>
-        ) : (
-          <SimpleGrid cols={2}>
-            {integerField("Номинал", "nominal", 0)}
-            {integerField("Бонус", "bonus", 0)}
-          </SimpleGrid>
-        )}
-      </Box>
-
       {textField("Текст вопроса", "text", 4)}
-      {textField("Правильный ответ (видишь только ты)", "answer", 2)}
-      {!isJeopardy && question.bonus > 0 && textField("Доп. ответ (видишь только ты)", "bonus_answer", 2)}
+      {textField(
+        "Правильный ответ (видишь только ты)",
+        "answer",
+        2,
+        // with options the marked one is the answer; this text, if any, is what the screen shows as the answer
+        options.length > 0
+          ? "Необязательно, правильным считается отмеченный вариант. Если заполнить, экран покажет этот текст как ответ"
+          : undefined,
+      )}
 
       <QuestionMedia
         label="Медиа (картинка или аудио)"
@@ -230,6 +217,23 @@ export default function QuestionForm({
         media={question.answer_media}
         onChange={(file) => patch({ answer_media_filename: file?.filename ?? null, answer_media_kind: file?.kind ?? null })}
       />
+
+      {isJeopardy && (
+        <Box>
+          <SectionLabel>Настройки</SectionLabel>
+          <SimpleGrid cols={2}>
+            <Input.Wrapper label="Тип">
+              <SegmentedControl
+                fullWidth
+                data={QUESTION_TYPES}
+                value={question.is_secret ? "secret" : "normal"}
+                onChange={(v) => patch({ is_secret: v === "secret" })}
+              />
+            </Input.Wrapper>
+            {integerField("Стоимость", "value")}
+          </SimpleGrid>
+        </Box>
+      )}
 
       {isJeopardy && !question.is_secret && (
         <Box>
@@ -337,21 +341,32 @@ export default function QuestionForm({
               )}
             </Stack>
           </Input.Wrapper>
-          <SimpleGrid cols={2}>
-            {optionalNumber("Своё время обсуждения, с", "discuss_seconds", round.discuss_seconds)}
-            {optionalNumber("Своё время ввода, с", "input_seconds", round.input_seconds)}
-            <Select
-              label="Запуск таймера"
-              allowDeselect={false}
-              data={[
-                { value: "round", label: `как в туре (${round.auto_timer ? "сразу" : "вручную"})` },
-                { value: "auto", label: "сразу" },
-                { value: "manual", label: "вручную" },
-              ]}
-              value={autoTimerChoice(question.auto_timer)}
-              onChange={(v) => v && patch({ auto_timer: AUTO_TIMER_VALUE[v as AutoTimerChoice] })}
-            />
-          </SimpleGrid>
+          <Box>
+            <SectionLabel>Настройки</SectionLabel>
+            <Stack>
+              <SimpleGrid cols={2}>
+                {integerField("Номинал", "nominal", 0)}
+                {integerField("Бонус", "bonus", 0)}
+              </SimpleGrid>
+              {/* right under the bonus: setting one makes the field appear without moving the bonus itself */}
+              {question.bonus > 0 && textField("Доп. ответ (видишь только ты)", "bonus_answer", 2)}
+              <SimpleGrid cols={2}>
+                {optionalNumber("Своё время обсуждения, с", "discuss_seconds", round.discuss_seconds)}
+                {optionalNumber("Своё время ввода, с", "input_seconds", round.input_seconds)}
+                <Select
+                  label="Запуск таймера"
+                  allowDeselect={false}
+                  data={[
+                    { value: "round", label: `как в туре (${round.auto_timer ? "сразу" : "вручную"})` },
+                    { value: "auto", label: "сразу" },
+                    { value: "manual", label: "вручную" },
+                  ]}
+                  value={autoTimerChoice(question.auto_timer)}
+                  onChange={(v) => v && patch({ auto_timer: AUTO_TIMER_VALUE[v as AutoTimerChoice] })}
+                />
+              </SimpleGrid>
+            </Stack>
+          </Box>
         </>
       )}
 
