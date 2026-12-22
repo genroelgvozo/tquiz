@@ -13,6 +13,7 @@ import {
   NavLink,
   Paper,
   ScrollArea,
+  SimpleGrid,
   Stack,
   Text,
 } from "@mantine/core";
@@ -38,6 +39,9 @@ type Selection = { kind: "round"; id: number } | { kind: "question"; id: number 
 
 /** On a wide screen the editor fits the window under the app header: the page does not scroll, its two columns do. */
 const EDITOR_HEIGHT = "calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--app-shell-padding, 0rem))";
+
+/** Cells in a row of a jeopardy theme in the tree: five values and «+». */
+const JEOPARDY_GRID_COLS = 6;
 
 export type Mutate = (method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
 
@@ -356,7 +360,8 @@ export default function QuizEditor() {
                                   ✕
                                 </RowAction>
                               </Group>
-                              <Group gap={4} px="sm" pb="xs">
+                              {/* equal columns, the marks on a line of their own: a cell never changes its size */}
+                              <SimpleGrid cols={JEOPARDY_GRID_COLS} spacing={4} verticalSpacing={4} px="sm" pb="xs">
                                 {c.questions.map((q) => {
                                   const missing = missingParts(q);
                                   const selected = isSelected("question", q.id);
@@ -365,6 +370,9 @@ export default function QuizEditor() {
                                     <Button
                                       key={q.id}
                                       size="compact-sm"
+                                      h="auto"
+                                      px={0}
+                                      py={2}
                                       variant={selected ? "filled" : incomplete ? "light" : "default"}
                                       color={incomplete ? "orange" : undefined}
                                       // a light button has no border of its own: the secret's dash takes the text colour
@@ -372,16 +380,19 @@ export default function QuizEditor() {
                                       title={missing.length > 0 ? `Не заполнено: ${missing.join(", ")}` : q.text}
                                       onClick={() => setSelection({ kind: "question", id: q.id })}
                                     >
-                                      {q.value}
-                                      {q.is_secret ? " 🎁" : ""}
-                                      {q.media ? (q.media.kind === "audio" ? " ♪" : " ▣") : ""}
+                                      <Stack gap={0} align="center">
+                                        <span>{q.value}</span>
+                                        <Text span fz={11} lh="14px" h={14}>
+                                          {[q.is_secret && "🎁", q.media && (q.media.kind === "audio" ? "♪" : "▣")].filter(Boolean).join(" ")}
+                                        </Text>
+                                      </Stack>
                                     </Button>
                                   );
                                 })}
-                                <Button size="compact-sm" variant="default" onClick={() => addQuestion(r, c.id)}>
+                                <Button size="compact-sm" h="auto" variant="default" onClick={() => addQuestion(r, c.id)}>
                                   +
                                 </Button>
-                              </Group>
+                              </SimpleGrid>
                             </div>
                           ))}
                           <AddButton onClick={() => addCategory(r.id)}>+ тема</AddButton>
