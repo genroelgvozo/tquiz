@@ -1,5 +1,6 @@
 import { Button, Center, Group, Kbd, ScrollArea, SimpleGrid, Stack, Text, type ButtonProps } from "@mantine/core";
 import type { ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { confirmDialog } from "../dialogs";
 import { runColumn } from "./actions";
 import { columnPlan, planKey, type ColumnButton, type HotkeyName, type MainSlot } from "./step";
@@ -38,9 +39,11 @@ export default function ActionColumn({
   offline,
   teams,
 }: PanelProps & { offline: boolean; teams: (guard: Guard) => ReactNode }) {
+  const navigate = useNavigate();
   const plan = columnPlan(view);
   const guard = useActionGuard(planKey(plan));
-  const press = (b: ColumnButton) => () => guard(() => void runColumn(view, b.run, send));
+  // after «Закрыть игру» the console has nothing to show: back to the quiz list
+  const press = (b: ColumnButton) => () => guard(() => void runColumn(view, b.run, send, () => navigate("/admin")));
   // undo has its own guard: not re-armed by a plan change (a wrong press can be undone at once),
   // only by an accepted undo, so a double click does not undo two actions
   const undoGuard = useActionGuard("undo");
