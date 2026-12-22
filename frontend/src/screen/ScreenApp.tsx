@@ -146,6 +146,9 @@ function sceneContent(seq: SceneSequence, view: ScreenView | null, now: () => nu
   return <div className="scr-center scr-h1">{view?.quiz_title ?? "TQuiz"}</div>;
 }
 
+/** The join QR in the corner during the game; .scr-root's --qr-side in screen.css is this plus the plate's padding. */
+const MINI_QR_PX = 110;
+
 /** How long an unlock may take: a refused `AudioContext.resume()` may never settle. */
 const UNLOCK_TIMEOUT_MS = 2000;
 
@@ -269,8 +272,9 @@ export default function ScreenApp() {
     return <div className="hall scr-root center-message" style={style}>Откройте экран по ссылке из админки</div>;
   }
 
+  const miniQr = view !== null && view.qr_visible && view.stage !== "lobby";
   return (
-    <div className={`hall scr-root${view?.logo_url ? " scr-with-logo" : ""}`} style={style}>
+    <div className={`hall scr-root${view?.logo_url ? " scr-with-logo" : ""}${miniQr ? " scr-qr-on" : ""}`} style={style}>
       {/* mounted with the first snapshot, so the first picture is drawn at once */}
       {view && <Backdrop url={view.background_url} />}
       <SceneStage key={stageEpoch} scene={scene}>
@@ -295,9 +299,9 @@ export default function ScreenApp() {
           </motion.div>
         )}
       </AnimatePresence>
-      {view && view.qr_visible && view.stage !== "lobby" && (
+      {miniQr && (
         <div className="scr-mini-qr">
-          <Qr value={view.join_url} size={110} />
+          <Qr value={view.join_url} size={MINI_QR_PX} />
         </div>
       )}
       {status !== "open" && <div className="scr-offline">нет связи…</div>}
