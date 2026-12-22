@@ -99,7 +99,7 @@ function CheckTableBody({ view, send }: PanelProps) {
                             {cell}
                             <Group gap={6} wrap="nowrap">
                               <Text size="sm" c="dimmed" truncate flex={1} miw={0} title={a.extra}>
-                                {a.extra ? `доп.: ${a.extra} · ${bonusLabel(bm)}` : bonusLabel(bm)}
+                                {a.extra ? `${bonusLabel(bm)} · доп.: ${a.extra}` : bonusLabel(bm)}
                               </Text>
                               <Button
                                 size="compact-md"
