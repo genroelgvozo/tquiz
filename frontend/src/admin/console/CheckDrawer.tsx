@@ -1,5 +1,5 @@
 import { Badge, Button, Drawer, Group, Stack, Table, Text } from "@mantine/core";
-import { answerLabel, hasAnswer, markCommand } from "./check";
+import { answerLabel, bonusLabel, hasAnswer, markCommand, markLabels, referenceAnswer, withBonus } from "./check";
 import type { PanelProps } from "./types";
 
 /** The full check table: every opened question x team, with ✓ / ✗ per answer. */
@@ -15,11 +15,11 @@ function CheckTableBody({ view, send }: PanelProps) {
       {rows.length === 0 ? (
         <Text c="dimmed">Пока ни один вопрос не открыт.</Text>
       ) : (
-        <Table.ScrollContainer minWidth={420}>
+        <Table.ScrollContainer minWidth={240 + teams.length * 200}>
           <Table verticalSpacing="xs" horizontalSpacing="xs" layout="fixed">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th w={64} />
+                <Table.Th w={240}>Вопрос</Table.Th>
                 {teams.map((t) => (
                   <Table.Th key={t.id}>{t.name}</Table.Th>
                 ))}
@@ -34,9 +34,20 @@ function CheckTableBody({ view, send }: PanelProps) {
                 const bonusMarks = free.bonus_marks[String(q.id)] ?? {};
                 return (
                   <Table.Tr key={q.id}>
-                    <Table.Td fw={700}>
-                      {i + 1} {current && <span title="идёт сейчас">●</span>}
-                      {shown && <span title="показан на экране"> ✔</span>}
+                    <Table.Td>
+                      <Stack gap={2}>
+                        <Text size="sm" lineClamp={2} title={q.text}>
+                          <b>
+                            {i + 1}
+                            {current && <span title="идёт сейчас"> ●</span>}
+                            {shown && <span title="показан на экране"> ✔</span>}
+                          </b>{" "}
+                          {q.text || "(без текста)"}
+                        </Text>
+                        <Text size="sm" fw={600} c="green.8" lineClamp={2}>
+                          {withBonus(referenceAnswer(q), q)}
+                        </Text>
+                      </Stack>
                     </Table.Td>
                     {teams.map((t) => {
                       const a = answers[t.id];
@@ -54,6 +65,7 @@ function CheckTableBody({ view, send }: PanelProps) {
                       const m = marks[t.id] ?? null;
                       const bm = bonusMarks[t.id] ?? null;
                       const label = answerLabel(q, a);
+                      const labels = markLabels(q.nominal, a.stake);
                       const cell = (
                         <Group gap={6} wrap="nowrap">
                           <Text size="sm" truncate flex={1} miw={0} title={label}>
@@ -64,17 +76,19 @@ function CheckTableBody({ view, send }: PanelProps) {
                             size="md"
                             color="green"
                             variant={m === true ? "filled" : "default"}
+                            px="xs"
                             onClick={() => send(markCommand(q.id, t.id, a, m, true))}
                           >
-                            ✓
+                            {labels.ok}
                           </Button>
                           <Button
                             size="md"
                             color="red"
                             variant={m === false ? "filled" : "default"}
+                            px="xs"
                             onClick={() => send(markCommand(q.id, t.id, a, m, false))}
                           >
-                            ✗
+                            {labels.no}
                           </Button>
                         </Group>
                       );
@@ -85,7 +99,7 @@ function CheckTableBody({ view, send }: PanelProps) {
                             {cell}
                             <Group gap={6} wrap="nowrap">
                               <Text size="sm" c="dimmed" truncate flex={1} miw={0} title={a.extra}>
-                                {a.extra ? `доп.: ${a.extra}` : "бонус"}
+                                {a.extra ? `доп.: ${a.extra} · ${bonusLabel(bm)}` : bonusLabel(bm)}
                               </Text>
                               <Button
                                 size="compact-md"
