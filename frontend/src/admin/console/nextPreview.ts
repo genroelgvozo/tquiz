@@ -11,8 +11,8 @@ export function autoTimer(round: Pick<RoundData, "auto_timer">, question: Pick<Q
   return question.auto_timer ?? round.auto_timer;
 }
 
-/** During the questions of a free round: the next question, or «last» on the last one.
- * On the intro of a free round: its first question. Elsewhere nothing.
+/** During the questions of a free round: the next question, or «last» on the last one. Elsewhere nothing
+ * (the intro lists the whole round, see `roundOverview`).
  * `autoTimer` is what happens when that question opens: the server starts the timer by itself
  * only on its first open, so a question that was already open never gets the mark. */
 export function nextPreview(view: AdminView): NextPreview | null {
@@ -25,7 +25,6 @@ export function nextPreview(view: AdminView): NextPreview | null {
     const opened = st.free?.opened.includes(question.id) ?? false;
     return { kind: "question", number: index + 1, question, autoTimer: autoTimer(round, question) && !opened };
   };
-  if (st.stage === "intro") return at(0);
   if (st.stage === "free" && st.free?.phase === "question") return at(st.free.index + 1) ?? { kind: "last" };
   return null;
 }
