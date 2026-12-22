@@ -22,6 +22,23 @@ def total(game: "Game", team: Team) -> int:
     return sum(stored_round_score(team, i) for i in game.state.closed_rounds)
 
 
+def shown_round_score(game: "Game", team: Team, round_index: int) -> int | None:
+    """A round's score as the standings show it: a closed round, or the jeopardy round being played (its board shows
+    the score anyway). The free-input round being played stays hidden (None) until it closes."""
+    st = game.state
+    if round_index in st.closed_rounds:
+        return stored_round_score(team, round_index)
+    if st.stage == "jeopardy" and round_index == st.round_index:
+        return stored_round_score(team, round_index)
+    return None
+
+
+def shown_total(game: "Game", team: Team) -> int:
+    """The total in the standings: the closed rounds plus the live score of the jeopardy round being played."""
+    live = shown_round_score(game, team, game.state.round_index) if game.state.stage == "jeopardy" else None
+    return total(game, team) + (live or 0)
+
+
 def current_round_score(game: "Game", team: Team) -> int | None:
     stage = game.state.stage
     if stage not in ("jeopardy", "free"):

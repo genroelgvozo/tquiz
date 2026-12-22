@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AdminView, JeopardyPhase } from "../src/lib/types.ts";
-import { adjustHint, canPickChooser, teamScore, teamTags } from "../src/admin/console/teams.ts";
+import { adjustHint, canPickChooser, orderedTeams, scoreLine, teamScore, teamTags } from "../src/admin/console/teams.ts";
 
 function view(stage: string, phase?: JeopardyPhase, j: object = {}): AdminView {
   return {
@@ -56,4 +56,18 @@ test("drawer hint: which round a manual score edit goes to", () => {
   assert.equal(adjustHint(adjustView("free", 1, 1)), "Правка идёт в счёт текущего тура");
   assert.equal(adjustHint(adjustView("intro", 1, 0)), "Правка идёт в счёт последнего сыгранного тура");
   assert.equal(adjustHint(adjustView("finished", 2, 2)), "Правка идёт в счёт последнего сыгранного тура");
+});
+
+test("scoreLine: round and total in a round, the total alone outside", () => {
+  assert.equal(scoreLine({ id: "a", name: "Котики", round_score: 6, total: 0 }), "в туре 6 · до тура 0");
+  assert.equal(scoreLine({ id: "a", name: "Котики", round_score: null, total: 200 }), "всего 200");
+});
+
+test("orderedTeams: by total, highest first, ties keep join order", () => {
+  const t = (id: string, total: number) => ({ id, total });
+  assert.deepEqual(
+    orderedTeams([t("котики", 63), t("ёжики", 200), t("совы", 63), t("бобры", 100)]).map((x) => x.id),
+    ["ёжики", "бобры", "котики", "совы"],
+  );
+  assert.deepEqual(orderedTeams([t("a", 0), t("b", 0), t("c", 0)]).map((x) => x.id), ["a", "b", "c"]);
 });

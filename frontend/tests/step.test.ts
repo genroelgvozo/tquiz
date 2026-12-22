@@ -157,8 +157,23 @@ test("stepConfirm: close_game", () => {
   });
 });
 
-test("stepConfirm: start_game and start_round are null", () => {
-  assert.equal(stepConfirm(view({ stage: "lobby" }), "start_game"), null);
+test("stepConfirm: start_game names the teams that joined", () => {
+  assert.deepEqual(stepConfirm(view({ stage: "lobby" }), "start_game"), {
+    title: "Начать игру?",
+    message: "Подключилось команд: 3 (Котики, Бобры, Совы).",
+    confirmLabel: "Старт",
+  });
+  const empty = view({ stage: "lobby" });
+  empty.state.teams = [];
+  assert.deepEqual(stepConfirm(empty, "start_game"), {
+    title: "Начать игру без команд?",
+    message: "Ещё ни одна команда не подключилась.",
+    confirmLabel: "Старт",
+    danger: true,
+  });
+});
+
+test("stepConfirm: start_round is null", () => {
   assert.equal(stepConfirm(view({ stage: "intro", round_index: 0 }), "start_round"), null);
 });
 
@@ -254,13 +269,16 @@ test("free questions: timer cycle, then next question or review", () => {
     kind: "button",
     button: btn("free_goto:1", "Следующий вопрос →", { type: "free_goto", index: 1 }, ["space"]),
   });
-  assert.deepEqual(main(fView({ index: 2, timer: "finished" })), stepSlot("start_review", "Начать разбор"));
+  assert.deepEqual(main(fView({ index: 2, timer: "finished" })), {
+    kind: "button",
+    button: btn("start_review", "Начать разбор", step("start_review"), ["space"]),
+  });
 });
 
 test("review: show answer, next question, then next round", () => {
   assert.deepEqual(main(fView({ phase: "review", review_index: 0, answer_shown: false })), {
     kind: "button",
-    button: btn("review_show_answer", "Показать ответ", send({ type: "review_show_answer" }), []),
+    button: btn("review_show_answer", "Показать ответ", send({ type: "review_show_answer" }), ["space"]),
   });
   assert.deepEqual(main(fView({ phase: "review", review_index: 0, answer_shown: true })), {
     kind: "button",
@@ -270,7 +288,7 @@ test("review: show answer, next question, then next round", () => {
   assert.deepEqual(main(fView({ phase: "review", review_index: 2, answer_shown: true }, 2, ["jeopardy", "jeopardy", "free"])), stepSlot("finish_game", "Завершить игру"));
 });
 
-test("step actions never have keys", () => {
+test("step actions have no keys, except «Начать разбор» after the last question's timer", () => {
   const views = [
     view({ stage: "lobby" }),
     view({ stage: "intro", round_index: 0 }),
@@ -283,8 +301,38 @@ test("step actions never have keys", () => {
   for (const v of views) {
     const p = columnPlan(v);
     const all = [...p.secondary, ...(p.main.kind === "button" ? [p.main.button] : [])];
-    for (const b of all) if (b.run.type === "step") assert.deepEqual(b.keys, [], b.key);
+    for (const b of all) if (b.run.type === "step" && b.key !== "start_review") assert.deepEqual(b.keys, [], b.key);
   }
+});
+
+test("Space walks the whole review: start, answer, next, …, then stops before the next round", () => {
+  // what Space presses at each point of a 3-question round, in order
+  const spaceKey = (v: AdminView) => {
+    const m = columnPlan(v).main;
+    return m.kind === "button" && m.button.keys.includes("space") ? m.button.key : null;
+  };
+  const walk = [
+    fView({ index: 2, timer: "finished" }),
+    fView({ phase: "review", review_index: 0, answer_shown: false }),
+    fView({ phase: "review", review_index: 0, answer_shown: true }),
+    fView({ phase: "review", review_index: 1, answer_shown: false }),
+    fView({ phase: "review", review_index: 1, answer_shown: true }),
+    fView({ phase: "review", review_index: 2, answer_shown: false }),
+    fView({ phase: "review", review_index: 2, answer_shown: true }),
+  ].map(spaceKey);
+  assert.deepEqual(walk, ["start_review", "review_show_answer", "review_goto:1", "review_show_answer", "review_goto:2", "review_show_answer", null]);
+  // «Начать разбор» on Space needs no confirmation there: the round is over
+  assert.equal(stepConfirm(fView({ index: 2, timer: "finished" }), "start_review"), null);
+});
+
+test("planKey changes on every review step, so a double Space makes one step", () => {
+  const keys = [
+    fView({ index: 2, timer: "finished" }),
+    fView({ phase: "review", review_index: 0, answer_shown: false }),
+    fView({ phase: "review", review_index: 0, answer_shown: true }),
+    fView({ phase: "review", review_index: 1, answer_shown: false }),
+  ].map((v) => planKey(columnPlan(v)));
+  for (let i = 1; i < keys.length; i++) assert.notEqual(keys[i], keys[i - 1]);
 });
 
 test("planKey changes when another team answers for the same value", () => {

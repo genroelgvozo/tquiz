@@ -14,6 +14,8 @@ IMAGE_EXT = {"jpg", "jpeg", "png", "webp", "gif"}
 AUDIO_EXT = {"mp3", "m4a", "ogg", "wav"}
 LIMITS_MB = {"image": 10, "audio": 20}
 CHUNK = 1024 * 1024
+# a file never changes under its random name; private: it needs the admin or screen cookie
+MEDIA_CACHE = "private, max-age=31536000, immutable"
 FILENAME_RE = re.compile(r"^[0-9a-f]{32}\.(jpg|jpeg|png|webp|gif|mp3|m4a|ogg|wav)$")
 
 router = APIRouter()
@@ -75,4 +77,4 @@ def get_media(filename: str, request: Request) -> FileResponse:
     path = _media_dir(request) / filename
     if not path.is_file():
         raise HTTPException(404, "Не найдено")
-    return FileResponse(path)
+    return FileResponse(path, headers={"Cache-Control": MEDIA_CACHE})

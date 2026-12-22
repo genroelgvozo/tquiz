@@ -4,6 +4,7 @@ import { useTicker } from "../lib/clock";
 import type { SocketStatus } from "../lib/socket";
 import { timerRemaining } from "../lib/timer";
 import type { Answer, TeamFree } from "../lib/types";
+import { stakeLabel } from "./stake";
 
 const same = (a: Answer, b: Answer) => a.text === b.text && a.option === b.option && a.extra === b.extra && a.stake === b.stake;
 const RESEND_AFTER_MS = 1500;
@@ -115,12 +116,13 @@ export default function FreeInputView({
         <label className={`play-toggle ${draft.stake ? "on" : ""}`}>
           <input
             type="checkbox"
+            role="switch"
             checked={draft.stake}
             disabled={locked}
             onChange={(e) => push({ ...draft, stake: e.target.checked })}
           />
-          <span className="switch" />
-          Ставка (×2 / −1)
+          <span className="switch" aria-hidden="true" />
+          {stakeLabel(free.nominal)}
         </label>
       )}
 

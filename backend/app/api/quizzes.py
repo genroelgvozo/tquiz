@@ -72,6 +72,7 @@ class QuestionCreate(BaseModel):
 class StageIn(BaseModel):
     media_filename: str | None = None
     media_kind: Literal["image", "audio"] | None = None
+    text: str = ""
     value: int = 0
 
 
@@ -87,6 +88,7 @@ class QuestionUpdate(BaseModel):
     nominal: int | None = Field(default=None, ge=0)
     bonus: int | None = Field(default=None, ge=0)
     bonus_answer: str | None = None
+    alt_answers: str | None = None
     options: list[str] | None = None
     correct_option: int | None = None
     discuss_seconds: int | None = Field(default=None, ge=0, le=3600)
@@ -105,6 +107,10 @@ class MoveBody(BaseModel):
 
 class MoveToBody(BaseModel):
     index: int = Field(ge=0)  # place among the siblings, from 0; past the end means last
+
+
+class MoveToRoundBody(BaseModel):
+    round_id: int
 
 
 # ---------- helpers ----------
@@ -221,13 +227,14 @@ def _validate_question(q: Question) -> None:
 
 
 def _clean_stage(stage: dict) -> dict:
-    """A stage as stored: all three keys, a stage without a file has no media kind either."""
+    """A stage as stored: all four keys, a stage without a file has no media kind either."""
     filename, kind, value = stage.get("media_filename"), stage.get("media_kind"), stage.get("value", 0)
+    text = stage.get("text") or ""
     if not filename:
-        return {"media_filename": None, "media_kind": None, "value": value}
+        return {"media_filename": None, "media_kind": None, "text": text, "value": value}
     if kind is None:
         raise HTTPException(422, "Не указан тип медиа")
-    return {"media_filename": filename, "media_kind": kind, "value": value}
+    return {"media_filename": filename, "media_kind": kind, "text": text, "value": value}
 
 
 # ---------- quizzes ----------
@@ -468,7 +475,7 @@ def update_question(question_id: int, body: QuestionUpdate, request: Request, se
     _ensure_unlocked(request, rnd.quiz_id)
     changes = body.model_dump(exclude_unset=True)
     for key, value in changes.items():
-        if key in ("text", "answer", "value", "is_secret", "nominal", "bonus", "bonus_answer", "stages") and value is None:
+        if key in ("text", "answer", "value", "is_secret", "nominal", "bonus", "bonus_answer", "alt_answers", "stages") and value is None:
             continue
         if key == "options":
             value = [o.strip() for o in (value or [])]
@@ -527,4 +534,48 @@ def move_question_to(question_id: int, body: MoveToBody, request: Request, sessi
     rnd = _get(session, Round, question.round_id)
     _ensure_unlocked(request, rnd.quiz_id)
     _move_to(session, question, _question_siblings(session, question), body.index)
+    return _payload(session, request, rnd.quiz_id)
+
+
+FREE_ONLY_DETAIL = "Только для вопросов тура со свободным вводом"
+
+
+@router.post("/api/questions/{question_id}/duplicate")
+def duplicate_question(question_id: int, request: Request, session: Session = Depends(get_session)) -> dict:
+    """A copy of a free-input question right after it. Media files are shared: deleting a question never deletes them."""
+    question = _get(session, Question, question_id)
+    rnd = _get(session, Round, question.round_id)
+    _ensure_unlocked(request, rnd.quiz_id)
+    if rnd.kind != "free":
+        raise HTTPException(422, FREE_ONLY_DETAIL)
+    data = question.model_dump(exclude={"id"})
+    data["options"] = list(question.options or [])
+    data["stages"] = [dict(s) for s in question.stages or []]
+    copy = Question(**data)
+    siblings = _question_siblings(session, question)
+    session.add(copy)
+    session.flush()
+    _move_to(session, copy, siblings, siblings.index(question) + 1)
+    return _payload(session, request, rnd.quiz_id)
+
+
+@router.post("/api/questions/{question_id}/move-to-round")
+def move_question_to_round(
+    question_id: int, body: MoveToRoundBody, request: Request, session: Session = Depends(get_session)
+) -> dict:
+    """Move a free-input question to the end of another free-input round of the same quiz."""
+    question = _get(session, Question, question_id)
+    rnd = _get(session, Round, question.round_id)
+    _ensure_unlocked(request, rnd.quiz_id)
+    target = _get(session, Round, body.round_id)
+    if target.quiz_id != rnd.quiz_id:
+        raise HTTPException(422, "Тур из другого квиза")
+    if rnd.kind != "free" or target.kind != "free":
+        raise HTTPException(422, FREE_ONLY_DETAIL)
+    if target.id == rnd.id:
+        raise HTTPException(422, "Вопрос уже в этом туре")
+    question.round_id = target.id
+    question.position = _next_position(session, Question, Question.round_id == target.id)
+    session.add(question)
+    session.commit()
     return _payload(session, request, rnd.quiz_id)

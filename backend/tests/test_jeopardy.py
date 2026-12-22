@@ -432,7 +432,7 @@ def test_next_stage_reopens_buttons_for_everyone_at_lower_price():
     g.apply_admin(NextStage())
     j = g.state.jeopardy
     assert (j.stage, j.excluded, j.buttons) == (1, [], "closed") and j.starts_at is not None
-    assert g.state.undo_stack[-1]["label"] == "подсказка 2 · Кино"
+    assert g.state.undo_stack[-1]["label"] == "подсказка 1 · Кино"
     reveal(g, clock)
     assert g.state.jeopardy.buttons == "open"
     g.apply_team(a, BuzzCmd())

@@ -66,12 +66,13 @@ class Question(SQLModel, table=True):
     # jeopardy
     value: int = 0
     is_secret: bool = False
-    # hint stages 2–3 of a plain question: {"media_filename", "media_kind", "value"}; stage 1 is the question itself
+    # hints 1–2 of a plain question: {"media_filename", "media_kind", "text", "value"}; the question itself is not a hint
     stages: list[dict] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     # free input
     nominal: int = 1
     bonus: int = 0  # extra points for the additional answer, 0: no bonus
     bonus_answer: str = ""
+    alt_answers: str = ""  # also accepted by auto-scoring, one per line; never leaves the admin
     options: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     correct_option: int | None = None
     discuss_seconds: int | None = None

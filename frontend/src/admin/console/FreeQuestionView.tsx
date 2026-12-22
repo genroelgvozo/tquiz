@@ -50,7 +50,12 @@ export default function FreeQuestionView({ view, send }: PanelProps) {
         </ActionIcon>
       </Group>
 
-      <QuestionBox text={q.text} answer={withBonus(q.answer || "—", q)}>
+      {/* with options the ✓ in the list is the answer: only the bonus answer gets its own line */}
+      <QuestionBox
+        text={q.text}
+        answer={q.options.length === 0 ? withBonus(q.answer || "—", q) : q.bonus > 0 ? q.bonus_answer || "—" : null}
+        answerTitle={q.options.length === 0 ? undefined : "Доп. ответ"}
+      >
         {q.options.length > 0 && (
           <List type="ordered" listStyleType="upper-alpha" size="md" mt="xs" style={{ whiteSpace: "normal" }}>
             {q.options.map((o, i) => (

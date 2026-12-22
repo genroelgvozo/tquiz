@@ -31,12 +31,18 @@ ANSWER_MAX_LEN = 500
 # ---------- pure helpers ----------
 
 
+def has_answer(answer: Answer | None) -> bool:
+    """The team gave a main answer: some text or an option (the bonus field alone does not count)."""
+    return answer is not None and (bool(answer.text.strip()) or answer.option is not None)
+
+
 def premark(question: QuestionData, answer: Answer | None) -> bool | None:
-    if answer is None or (not answer.text.strip() and answer.option is None):
+    if not has_answer(answer):
         return False
     if question.options:
         return answer.option == question.correct_option
-    return True if normalize_answer(answer.text) == normalize_answer(question.answer) else None
+    given = normalize_answer(answer.text)
+    return True if any(given == normalize_answer(a) for a in question.accepted_answers()) else None
 
 
 def has_extra_field(question: QuestionData) -> bool:
@@ -45,8 +51,11 @@ def has_extra_field(question: QuestionData) -> bool:
 
 
 def premark_bonus(question: QuestionData, answer: Answer) -> bool | None:
-    """A text question has no separate field: its bonus waits for the host's ✓ and is ✗ until then."""
-    if not question.options or not answer.extra.strip():
+    """A text question has no separate field: its bonus stays undecided (None, no points) until the host's
+    ✓ or ✗. The console does not count that one as unchecked: the host gives it only where he sees it."""
+    if not question.options:
+        return None
+    if not answer.extra.strip():
         return False
     if question.bonus_answer.strip() and normalize_answer(answer.extra) == normalize_answer(question.bonus_answer):
         return True
@@ -115,6 +124,12 @@ def review_question(game: "Game") -> QuestionData:
 def input_open(game: "Game") -> bool:
     free = game.state.free
     return free is not None and free.phase == "question" and free.timer.status != "finished"
+
+
+def answered_count(game: "Game") -> int:
+    """How many of the teams have an answer to the current question."""
+    answers = _free(game).answers.get(str(current_question(game).id), {})
+    return sum(1 for team in game.state.teams if has_answer(answers.get(team.id)))
 
 
 def accepts_answers(game: "Game") -> bool:
@@ -339,11 +354,7 @@ def _submit(game: "Game", team_id: str, cmd: SubmitAnswer) -> None:
         else:
             changed = previous is None or previous.text != answer.text
         if changed:
-            bonus_marks = free.bonus_marks.setdefault(key, {})
-            mark = premark_bonus(question, answer)
-            if not question.options and bonus_marks.get(team_id) is True:
-                mark = None  # the host gave the bonus for the old text: the new one waits for a look, not a silent ✗
-            bonus_marks[team_id] = mark
+            free.bonus_marks.setdefault(key, {})[team_id] = premark_bonus(question, answer)
 
 
 HANDLERS: dict = {

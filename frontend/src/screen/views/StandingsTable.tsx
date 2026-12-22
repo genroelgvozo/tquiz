@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { ROW_STEP_S, variants } from "../motion";
 import type { Standings } from "../../lib/types";
-import { leadersAndRanks } from "../../lib/standings";
+import { leadersAndRanks, roundCell } from "../../lib/standings";
 
 export default function StandingsTable({
   standings,
@@ -41,11 +41,14 @@ export default function StandingsTable({
             <motion.tr key={r.team_id} variants={variants.standingsRow} custom={startDelay + i * ROW_STEP_S} className={highlightLeaders && leaders.includes(r.team_id) ? "first" : ""}>
               <td className="n">{ranks[i]}</td>
               <td className="name">{r.name}</td>
-              {standings.columns.map((c, ci) => (
-                <td key={c.index} className="round">
-                  {c.closed && r.rounds[ci] !== null && r.rounds[ci] !== undefined ? r.rounds[ci] : "—"}
-                </td>
-              ))}
+              {standings.columns.map((c, ci) => {
+                const cell = roundCell(c, r.rounds[ci]);
+                return (
+                  <td key={c.index} className="round">
+                    {typeof cell === "number" || !c.current ? cell : <span className="label live">{cell}</span>}
+                  </td>
+                );
+              })}
               <td className="total">
                 <b>{r.total}</b>
               </td>

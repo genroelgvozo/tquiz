@@ -18,9 +18,10 @@ export interface Theme {
   second: string;
 }
 
-/** A hint stage of a «Своя игра» question: its own media and price. */
+/** A hint of a «Своя игра» question: its own media, an optional text and a price. */
 export interface StageData {
   media: MediaRef | null;
+  text: string;
   value: number;
 }
 
@@ -38,13 +39,15 @@ export interface QuestionData {
   /** Extra points for the additional answer of a free-input question, 0: no bonus. */
   bonus: number;
   bonus_answer: string;
+  /** Also accepted by auto-scoring, one per line (a text question without options). Admin only. */
+  alt_answers: string;
   options: string[];
   correct_option: number | null;
   discuss_seconds: number | null;
   input_seconds: number | null;
   /** Whether the timer starts by itself on the first open; null: as the round says. */
   auto_timer: boolean | null;
-  /** Hint stages 2–3 of a plain «Своя игра» question; stage 1 is the question itself. */
+  /** Hints 1–2 of a plain «Своя игра» question (stages 1–2; stage 0 is the question itself, not a hint). */
   stages: StageData[];
 }
 
@@ -176,6 +179,8 @@ export interface StandingsColumn {
   index: number;
   title: string;
   closed: boolean;
+  /** The round being played now: a jeopardy one has its live score in the rows, a free-input one has none. */
+  current: boolean;
 }
 
 export interface StandingsRow {
@@ -223,6 +228,8 @@ export interface ScreenQuestion {
   answer: string | null;
   highlight_option: number | null;
   bonus_answer: string | null;
+  /** The text of the open hint of a «Своя игра» question; never one that has not opened yet. */
+  hint: string | null;
 }
 
 export interface BoardCell {
@@ -268,6 +275,8 @@ export interface ScreenFree {
   total: number;
   timer: Timer;
   question: ScreenQuestion;
+  /** How many teams have an answer to the question; only while input is open, null otherwise. */
+  answered: number | null;
 }
 
 export interface ScreenView {
@@ -317,6 +326,7 @@ export interface TeamFree {
   options: string[];
   extra_field: boolean;
   stakes: boolean;
+  nominal: number;
   input_open: boolean;
   answer: Answer;
   timer: Timer;
@@ -368,10 +378,10 @@ export interface AdminView {
 export type ServerMessage<V> =
   | { type: "state"; view: V | null }
   | { type: "error"; message: string }
-  | { type: "need_join"; theme?: Theme }
+  | { type: "need_join"; theme?: Theme; quiz_title?: string; name_max?: number }
   | { type: "no_game" }
   | { type: "joined"; token: string }
-  | { type: "pending" }
+  | { type: "pending"; team_name?: string }
   | { type: "rejected" }
   | { type: "kicked" }
   | { type: "pong" };
@@ -424,5 +434,6 @@ export type AdminCommand =
 
 export type TeamCommand =
   | { type: "join"; name: string }
+  | { type: "cancel_join" }
   | { type: "buzz" }
   | { type: "answer"; question_id: number; text: string; option: number | null; extra: string; stake: boolean };

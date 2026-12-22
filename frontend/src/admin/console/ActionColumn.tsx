@@ -1,5 +1,6 @@
 import { Button, Center, Group, Kbd, ScrollArea, SimpleGrid, Stack, Text, type ButtonProps } from "@mantine/core";
 import type { ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { confirmDialog } from "../dialogs";
 import { runColumn } from "./actions";
 import { columnPlan, planKey, type ColumnButton, type HotkeyName, type MainSlot } from "./step";
@@ -38,9 +39,11 @@ export default function ActionColumn({
   offline,
   teams,
 }: PanelProps & { offline: boolean; teams: (guard: Guard) => ReactNode }) {
+  const navigate = useNavigate();
   const plan = columnPlan(view);
   const guard = useActionGuard(planKey(plan));
-  const press = (b: ColumnButton) => () => guard(() => void runColumn(view, b.run, send));
+  // after «Закрыть игру» the console has nothing to show: back to the quiz list
+  const press = (b: ColumnButton) => () => guard(() => void runColumn(view, b.run, send, () => navigate("/admin")));
   // undo has its own guard: not re-armed by a plan change (a wrong press can be undone at once),
   // only by an accepted undo, so a double click does not undo two actions
   const undoGuard = useActionGuard("undo");
@@ -84,7 +87,7 @@ export default function ActionColumn({
       {plan.secondary.length > 0 && (
         <Group grow gap="sm" wrap="nowrap">
           {plan.secondary.map((b) => (
-            <ColumnBtn key={b.key} button={b} h={SECONDARY_H} fz="lg" onClick={press(b)} />
+            <ColumnBtn key={b.key} button={b} h={SECONDARY_H} fz="lg" px="sm" onClick={press(b)} />
           ))}
         </Group>
       )}
@@ -126,8 +129,8 @@ function MainSlotView({ main, press }: { main: MainSlot; press: (b: ColumnButton
       // ✓ and ✗ side by side in the one slot: «Показать ответ» below stays where it was
       return (
         <Group grow gap="sm" wrap="nowrap" h={MAIN_H}>
-          <ColumnBtn button={main.ok} h={MAIN_H} fz="xl" px="sm" wrap onClick={press(main.ok)} />
-          <ColumnBtn button={main.no} h={MAIN_H} fz="xl" px="sm" wrap onClick={press(main.no)} />
+          <ColumnBtn button={main.ok} h={MAIN_H} fz="xl" px="sm" onClick={press(main.ok)} />
+          <ColumnBtn button={main.no} h={MAIN_H} fz="xl" px="sm" onClick={press(main.no)} />
         </Group>
       );
     case "placeholder":
@@ -148,7 +151,7 @@ function MainSlotView({ main, press }: { main: MainSlot; press: (b: ColumnButton
           </Text>
           <SimpleGrid cols={two ? 2 : 1} spacing="sm" verticalSpacing="sm">
             {main.buttons.map((b) => (
-              <ColumnBtn key={b.key} button={b} h={SECONDARY_H} fz="lg" px={two ? "sm" : undefined} wrap onClick={press(b)} />
+              <ColumnBtn key={b.key} button={b} h={SECONDARY_H} fz="lg" px={two ? "sm" : undefined} onClick={press(b)} />
             ))}
           </SimpleGrid>
         </Stack>
@@ -157,17 +160,10 @@ function MainSlotView({ main, press }: { main: MainSlot; press: (b: ColumnButton
   }
 }
 
-/** A column button: colour from its tone, the key hint from its first key. `wrap` lets a narrow
- * label break into two lines («✓ Верно» / «+200», a long team name among the secret recipients);
- * a longer one ends with «…», the whole label is in the tooltip. */
-function ColumnBtn(props: {
-  button: ColumnButton;
-  h: number;
-  fz: "lg" | "xl";
-  px?: "sm";
-  wrap?: boolean;
-  onClick: () => void;
-}) {
+/** A column button: colour from its tone, the key hint from its first key. A label that does not fit
+ * breaks into two lines («Следующая подсказка · 50» next to «Показать ответ», «✓ Верно» / «+200», a long
+ * team name among the secret recipients); a longer one ends with «…», the whole label is in the tooltip. */
+function ColumnBtn(props: { button: ColumnButton; h: number; fz: "lg" | "xl"; px?: "sm"; onClick: () => void }) {
   const { button: b } = props;
   const key = b.keys[0];
   return (
@@ -178,17 +174,13 @@ function ColumnBtn(props: {
       fz={props.fz}
       px={props.px}
       onClick={props.onClick}
-      title={props.wrap ? b.label : undefined}
+      title={b.label}
       rightSection={key ? <Kbd size="sm">{KEY_HINT[key]}</Kbd> : undefined}
-      styles={props.wrap ? { label: { whiteSpace: "normal", lineHeight: 1.2, textAlign: "center" } } : undefined}
+      styles={{ label: { whiteSpace: "normal", lineHeight: 1.2, textAlign: "center" } }}
     >
-      {props.wrap ? (
-        <Text inherit lineClamp={2}>
-          {b.label}
-        </Text>
-      ) : (
-        b.label
-      )}
+      <Text inherit lineClamp={2}>
+        {b.label}
+      </Text>
     </Button>
   );
 }

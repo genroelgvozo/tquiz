@@ -6,6 +6,7 @@ from app.quizdata import StageData, Theme, media_ref
 from tests.factories import FakeClock, free_round, jeopardy_round, make_quiz, new_game, q, reveal
 
 SECRET_ANS = "СекретныйОтвет"
+SECRET_ALT = "ТожеЗасчитать"
 IMG = media_ref("c" * 32 + ".png", "image")
 
 
@@ -21,7 +22,7 @@ def scripted_states():
             ),
             free_round(
                 2,
-                [q(3, answer=SECRET_ANS, media=IMG), q(4, answer=SECRET_ANS, options=["x", "y"], correct_option=1, bonus=1, bonus_answer=SECRET_ANS)],
+                [q(3, answer=SECRET_ANS, alt_answers=SECRET_ALT, media=IMG), q(4, answer=SECRET_ANS, options=["x", "y"], correct_option=1, bonus=1, bonus_answer=SECRET_ANS)],
                 stakes=True,
             ),
         ]
@@ -65,7 +66,7 @@ def answer_each_states():
                 1,
                 [
                     q(5, answer=SECRET_ANS, options=["x", "y"], correct_option=1, media=IMG, bonus=1, bonus_answer=SECRET_ANS),
-                    q(6, answer=SECRET_ANS, bonus=1, bonus_answer=SECRET_ANS),
+                    q(6, answer=SECRET_ANS, alt_answers=SECRET_ALT, bonus=1, bonus_answer=SECRET_ANS),
                 ],
                 answer_each=True,
             )
@@ -114,6 +115,18 @@ def test_screen_view_answer_only_when_revealed():
         assert '"marks"' not in dumped
 
 
+def test_alt_answers_never_leave_the_admin():
+    """Alternatives are accepted silently: the screen shows only the main answer, even after the reveal."""
+    for states in (scripted_states, answer_each_states):
+        seen_in_admin = False
+        for g, step in states():
+            assert SECRET_ALT not in screen_view(g, "u").model_dump_json(), step
+            for t in g.state.teams:
+                assert SECRET_ALT not in team_view(g, t.id).model_dump_json(), step
+            seen_in_admin = seen_in_admin or SECRET_ALT in admin_view(g, "u", set()).model_dump_json()
+        assert seen_in_admin
+
+
 def test_review_highlight_option_only_after_show():
     for g, step in scripted_states():
         if isinstance(step, ReviewGoto):
@@ -150,6 +163,14 @@ def test_team_free_view_shows_own_answer_and_options():
         if isinstance(step, OpenQuestion):
             v = team_view(g, g.state.teams[1].id).free
             assert v.options == ["x", "y"] and v.number == 2 and v.total == 2 and v.stakes is True
+
+
+def test_team_free_view_has_the_nominal_for_the_stake_label():
+    g = new_game(make_quiz([free_round(1, [q(1, nominal=3)], stakes=True)]))
+    a = g.join("А").team_id
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    assert team_view(g, a).free.nominal == 3
 
 
 def test_team_jeopardy_view_has_bar_seconds():
@@ -210,6 +231,7 @@ def test_open_round_points_never_reach_screen_or_team():
         s = screen_view(g, "u")
         assert s.jeopardy is None
         assert all(c.closed is (c.index in g.state.closed_rounds) for c in s.standings.columns)
+        assert [c.current for c in s.standings.columns] == [False, True]
         assert all(r.rounds[1] is None for r in s.standings.rows)
         assert all(r.total == scoring.total(g, g.team(r.team_id)) for r in s.standings.rows)
         assert all(r.total == sum(x for x in r.rounds if x is not None) for r in s.standings.rows)
@@ -397,14 +419,202 @@ def test_screen_and_phone_show_the_current_stage():
     g.apply_admin(OpenCell(question_id=1))
     reveal(g, clock)
     sv = screen_view(g, "u")
-    assert sv.jeopardy.question.title == "Кино · 300 · подсказка 1 из 3" and sv.jeopardy.typing is not None
+    # the question itself is not a hint: hints are numbered from 1
+    assert sv.jeopardy.question.title == "Кино · 300" and sv.jeopardy.typing is not None
+    assert team_view(g, a).jeopardy.label == "Кино · 300"
     g.apply_admin(NextStage())
     reveal(g, clock)
     sv = screen_view(g, "u")
-    assert sv.jeopardy.question.title == "Кино · 200 · подсказка 2 из 3"
+    assert sv.jeopardy.question.title == "Кино · 200 · подсказка 1 из 2"
     assert sv.jeopardy.question.media.url == img2.url and sv.jeopardy.question.answer is None
     assert sv.jeopardy.typing is None
-    assert team_view(g, a).jeopardy.label == "Кино · 200 · подсказка 2 из 3"
+    assert team_view(g, a).jeopardy.label == "Кино · 200 · подсказка 1 из 2"
     g.apply_admin(Reveal())
     sv = screen_view(g, "u")
     assert sv.jeopardy.question.media.url == img2.url and sv.jeopardy.question.answer == question.answer
+
+
+HINT1 = "ТекстПервойПодсказки"
+HINT2 = "ТекстВторойПодсказки"
+
+
+def hint_states():
+    """Two questions with text hints: the first ends on hint 1, the second goes through both."""
+    clock = FakeClock()
+    stages = [StageData(text=HINT1, value=200), StageData(media=IMG, text=HINT2, value=100)]
+    rnd = jeopardy_round(
+        1, [("Кино", [q(1, value=300, stages=stages), q(2, value=400, stages=stages)])], buzzer_mode="instant"
+    )
+    g = new_game(make_quiz([rnd]), clock=clock)
+    a = g.join("А").team_id
+    b = g.join("Б").team_id
+    steps = [
+        StartGame(), StartRound(), SetChooser(team_id=a), OpenCell(question_id=1), ("wait", REVEAL_SECONDS),
+        ("team", a, BuzzCmd()), Judge(correct=False), NextStage(), ("wait", REVEAL_SECONDS), ("team", b, BuzzCmd()),
+        Judge(correct=True), ToBoard(), OpenCell(question_id=2), ("wait", REVEAL_SECONDS), NextStage(),
+        ("wait", REVEAL_SECONDS), NextStage(), ("wait", REVEAL_SECONDS), Reveal(), FinishGame(),
+    ]
+    yield from _play(g, clock, steps)
+
+
+def test_hint_text_reaches_the_screen_only_once_its_stage_opens():
+    shown = set()
+    for g, step in hint_states():
+        j = g.state.jeopardy
+        live = g.state.stage == "jeopardy" and j.question_id is not None and j.phase != "board"
+        open_stage = j.stage if live else 0
+        s = screen_view(g, "u")
+        dumped = s.model_dump_json()
+        assert (HINT1 in dumped) == (open_stage == 1), step
+        assert (HINT2 in dumped) == (open_stage == 2), step
+        if open_stage:
+            assert s.jeopardy.question.hint == (HINT1 if open_stage == 1 else HINT2)
+            shown.add(open_stage)
+        elif s.jeopardy and s.jeopardy.question:
+            assert s.jeopardy.question.hint is None
+        for t in g.state.teams:
+            team = team_view(g, t.id).model_dump_json()
+            assert HINT1 not in team and HINT2 not in team, step
+    assert shown == {1, 2}
+
+
+def test_admin_sees_hint_texts():
+    for g, _ in hint_states():
+        dumped = admin_view(g, "u", set()).model_dump_json()
+        assert HINT1 in dumped and HINT2 in dumped
+
+
+def test_a_hint_without_a_file_keeps_the_media_shown_before_it():
+    clock = FakeClock()
+    img2 = media_ref("e" * 32 + ".png", "image")
+    stages = [StageData(text=HINT1, value=200), StageData(media=img2, value=100)]
+    g = new_game(make_quiz([jeopardy_round(1, [("Кино", [q(1, value=300, media=IMG, stages=stages)])], buzzer_mode="instant")]), clock=clock)
+    g.join("А")
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    g.apply_admin(OpenCell(question_id=1))
+    reveal(g, clock)
+    g.apply_admin(NextStage())
+    assert screen_view(g, "u").jeopardy.question.media == IMG
+    g.apply_admin(NextStage())
+    assert screen_view(g, "u").jeopardy.question.media == img2
+
+
+# ---------- standings during a round ----------
+
+
+def _free_then_jeopardy():
+    """Котики win the free round (closed), then Ёжики take 200 in the jeopardy round being played."""
+    g = new_game(
+        make_quiz(
+            [
+                free_round(1, [q(1, answer="Да")]),
+                jeopardy_round(2, [("К", [q(2, value=200), q(3, value=100)])], buzzer_mode="instant"),
+                free_round(3, [q(4, answer="Да")]),
+            ]
+        )
+    )
+    cats = g.join("Котики").team_id
+    hedgehogs = g.join("Ёжики").team_id
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    g.apply_team(cats, SubmitAnswer(text="да"))
+    g.apply_admin(NextRound())
+    g.apply_admin(StartRound())
+    g.apply_admin(OpenCell(question_id=2))
+    reveal(g, g.clock)
+    g.apply_team(hedgehogs, BuzzCmd())
+    g.apply_admin(Judge(correct=True))
+    return g, cats, hedgehogs
+
+
+def test_standings_during_jeopardy_count_the_live_round_score():
+    g, cats, hedgehogs = _free_then_jeopardy()
+    g.apply_admin(SetOverlay(overlay="leaderboard"))
+    st = screen_view(g, "u").standings
+    assert [(c.closed, c.current) for c in st.columns] == [(True, False), (False, True), (False, False)]
+    assert [r.team_id for r in st.rows] == [hedgehogs, cats]
+    assert st.rows[0].rounds == [0, 200, None] and st.rows[0].total == 200
+    assert st.rows[1].rounds == [1, 0, None] and st.rows[1].total == 1
+    # the phones still count only closed rounds in their total
+    assert scoring.total(g, g.team(hedgehogs)) == 0
+
+
+def test_standings_during_free_round_hide_its_score():
+    g, cats, hedgehogs = _free_then_jeopardy()
+    g.apply_admin(NextRound())
+    g.apply_admin(StartRound())
+    g.apply_team(hedgehogs, SubmitAnswer(text="да"))
+    g.apply_admin(AdjustScore(team_id=cats, delta=500))
+    assert scoring.current_round_score(g, g.team(hedgehogs)) == 1
+    for view in (screen_view(g, "u"), admin_view(g, "u", set()).state):
+        st = view.standings
+        assert [(c.closed, c.current) for c in st.columns] == [(True, False), (True, False), (False, True)]
+        assert all(r.rounds[2] is None for r in st.rows)
+        assert [(r.team_id, r.total) for r in st.rows] == [(hedgehogs, 200), (cats, 1)]
+    assert all(team_view(g, t.id).score is None for t in g.state.teams)
+    g.apply_admin(FinishGame())
+    st = screen_view(g, "u").standings
+    assert [(r.team_id, r.rounds[2], r.total) for r in st.rows] == [(cats, 500, 501), (hedgehogs, 1, 201)]
+
+
+def test_standings_before_a_round_starts_have_no_current_column():
+    g = new_game(make_quiz([jeopardy_round(1, [("К", [q(1)])]), free_round(2, [q(2)])]))
+    g.join("А")
+    for cmd in (None, StartGame()):
+        if cmd:
+            g.apply_admin(cmd)
+        assert not any(c.current for c in screen_view(g, "u").standings.columns)
+
+
+# ---------- how many teams answered ----------
+
+
+def _three_teams_free():
+    clock = FakeClock()
+    g = new_game(
+        make_quiz([free_round(1, [q(1, answer=SECRET_ANS), q(2, answer=SECRET_ANS, options=["x", "y"], correct_option=0)], stakes=True)]),
+        clock=clock,
+    )
+    a, b, c = (g.join(n).team_id for n in ("А", "Б", "В"))
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    return g, clock, a, b, c
+
+
+def test_screen_counts_teams_with_an_answer_while_input_is_open():
+    g, clock, a, b, c = _three_teams_free()
+    answered = lambda: screen_view(g, "u").free.answered  # noqa: E731
+    assert answered() == 0
+    g.apply_team(a, SubmitAnswer(text="ответ команды А", stake=True))
+    g.apply_team(b, SubmitAnswer(text="   "))
+    assert answered() == 1
+    g.apply_admin(TimerStart())
+    g.apply_team(b, SubmitAnswer(text="ответ команды Б"))
+    assert answered() == 2
+    g.apply_team(a, SubmitAnswer(text=""))
+    assert answered() == 1
+    g.apply_admin(OpenQuestion(index=1))
+    assert answered() == 0
+    g.apply_team(c, SubmitAnswer(option=1))
+    assert answered() == 1
+    g.apply_admin(DeleteTeam(team_id=c))
+    assert answered() == 0
+    g.apply_admin(OpenQuestion(index=0))
+    g.apply_admin(TimerFinish())
+    assert answered() is None
+    g.apply_admin(StartReview())
+    assert answered() is None
+
+
+def test_answer_count_never_carries_the_answers():
+    g, clock, a, b, c = _three_teams_free()
+    g.apply_team(a, SubmitAnswer(text="ответ команды А", stake=True))
+    g.apply_admin(OpenQuestion(index=1))
+    g.apply_team(b, SubmitAnswer(option=1))
+    free = screen_view(g, "u").free
+    assert free.answered == 1
+    dumped = free.model_dump_json()
+    assert "ответ команды А" not in dumped and "stake" not in dumped and a not in dumped and b not in dumped
+    assert set(free.model_dump()) == {"phase", "number", "total", "timer", "question", "answered"}
+    assert free.question.highlight_option is None and free.question.answer is None

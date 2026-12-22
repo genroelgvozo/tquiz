@@ -1,7 +1,7 @@
 import { ActionIcon, Box, Button, Divider, Drawer, Group, NumberInput, Stack, Text } from "@mantine/core";
 import { Fragment, useState } from "react";
 import { confirmDialog, promptDialog } from "../dialogs";
-import { adjustHint } from "./teams";
+import { adjustHint, orderedTeams, scoreLine } from "./teams";
 import type { PanelProps } from "./types";
 
 export default function TeamsDrawer({ view, send, opened, onClose }: PanelProps & { opened: boolean; onClose: () => void }) {
@@ -23,17 +23,17 @@ export default function TeamsDrawer({ view, send, opened, onClose }: PanelProps 
           {adjustHint(view)}
         </Text>
         {state.teams.length === 0 && <Text c="dimmed">Пока никого</Text>}
-        {state.teams.map((t, i) => (
+        {orderedTeams(state.teams).map((t, i) => (
           <Fragment key={t.id}>
             {i > 0 && <Divider />}
             <Box>
-              <Group justify="space-between" wrap="nowrap">
-                <Text fw={600} truncate title={t.name}>
+              {/* the name gives way to the score: a long name is cut, the score line never breaks */}
+              <Group justify="space-between" wrap="nowrap" gap="sm">
+                <Text fw={600} truncate miw={0} title={t.name}>
                   {t.name}
                 </Text>
-                <Text size="sm" c="dimmed">
-                  {t.round_score !== null && <>в туре {state.round_index + 1}: {t.round_score} · </>}
-                  итог {t.total}
+                <Text size="sm" c="dimmed" flex="none">
+                  {scoreLine(t)}
                 </Text>
               </Group>
               <Group gap="xs" wrap="nowrap" mt="xs">

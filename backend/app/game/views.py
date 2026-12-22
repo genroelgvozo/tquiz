@@ -31,6 +31,8 @@ class StandingsColumn(BaseModel):
     index: int
     title: str
     closed: bool
+    # the round being played now; a free-input one has no score in the rows until it closes
+    current: bool = False
 
 
 class StandingsRow(BaseModel):
@@ -80,6 +82,8 @@ class ScreenQuestion(BaseModel):
     highlight_option: int | None = None
     # the reference for the bonus of a free-input question, with the answer and only then
     bonus_answer: str | None = None
+    # the text of the open hint stage of a jeopardy question; never one that has not opened yet
+    hint: str | None = None
 
 
 class BoardCell(BaseModel):
@@ -121,6 +125,8 @@ class ScreenFree(BaseModel):
     total: int
     timer: Timer
     question: ScreenQuestion
+    # how many teams have an answer to the question, only while input is open; never the answers themselves
+    answered: int | None = None
 
 
 class ScreenView(BaseModel):
@@ -161,6 +167,7 @@ class TeamFree(BaseModel):
     options: list[str]
     extra_field: bool
     stakes: bool
+    nominal: int  # for the stake label: right +2 x nominal, wrong -nominal
     input_open: bool
     answer: Answer
     timer: Timer
@@ -216,27 +223,30 @@ def _teams(game: Game) -> list[TeamPublic]:
 
 
 def _standings(game: Game) -> Standings:
-    closed = set(game.state.closed_rounds)
+    """Closed rounds plus the jeopardy round being played; the free-input round being played has no score here."""
+    st = game.state
+    closed = set(st.closed_rounds)
+    current = st.round_index if st.stage in ("jeopardy", "free") else None
     columns = [
-        StandingsColumn(index=i, title=r.title, closed=i in closed) for i, r in enumerate(game.quiz.rounds)
+        StandingsColumn(index=i, title=r.title, closed=i in closed, current=i == current)
+        for i, r in enumerate(game.quiz.rounds)
     ]
     rows = sorted(
         (
             (
-                scoring.total(game, t),
                 t.joined_at,
                 StandingsRow(
                     team_id=t.id,
                     name=t.name,
-                    rounds=[scoring.stored_round_score(t, c.index) if c.closed else None for c in columns],
-                    total=scoring.total(game, t),
+                    rounds=[scoring.shown_round_score(game, t, c.index) for c in columns],
+                    total=scoring.shown_total(game, t),
                 ),
             )
-            for t in game.state.teams
+            for t in st.teams
         ),
-        key=lambda x: (-x[0], x[1]),
+        key=lambda x: (-x[1].total, x[0]),
     )
-    return Standings(columns=columns, rows=[row for _, _, row in rows])
+    return Standings(columns=columns, rows=[row for _, row in rows])
 
 
 def _admin_teams(game: Game) -> list[AdminTeam]:
@@ -276,8 +286,8 @@ def _round_public(game: Game) -> RoundPublic | None:
 def _jeopardy_label(rnd: RoundData, question: QuestionData, stage: int = 0) -> str:
     cat = rnd.category_of(question.id)
     label = f"{cat.name if cat else ''} · {question.value_at(stage)}"
-    count = question.stage_count()
-    return f"{label} · подсказка {stage + 1} из {count}" if count > 1 else label
+    # the question itself is not a hint: hints are numbered from 1
+    return f"{label} · подсказка {stage} из {question.stage_count() - 1}" if stage > 0 else label
 
 
 def _url(ref: MediaRef | None) -> str | None:
@@ -340,6 +350,7 @@ def _screen_jeopardy(game: Game, rnd: RoundData) -> ScreenJeopardy:
             options=[],
             answer=current.answer if j.phase == "answer" else None,
             highlight_option=None,
+            hint=(current.hint_at(j.stage).strip() or None) if j.phase != "secret" else None,
         )
         # printing only while a plain question is live; in the answer the whole text is shown
         if rnd.typewriter and j.phase == "question" and not current.is_secret and j.stage == 0:
@@ -381,6 +392,7 @@ def _screen_free(game: Game, rnd: RoundData) -> ScreenFree:
             highlight_option=current.correct_option if show_answer else None,
             bonus_answer=current.bonus_answer if show_answer and current.bonus > 0 and current.bonus_answer.strip() else None,
         ),
+        answered=freeinput.answered_count(game) if freeinput.input_open(game) else None,
     )
 
 
@@ -450,6 +462,7 @@ def team_view(game: Game, team_id: str) -> TeamView:
             options=list(current.options),
             extra_field=freeinput.has_extra_field(current),
             stakes=rnd.stakes,
+            nominal=current.nominal,
             input_open=freeinput.input_open(game),
             answer=own.model_copy() if own else Answer(),
             timer=free.timer,

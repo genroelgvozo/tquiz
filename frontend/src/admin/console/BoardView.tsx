@@ -9,11 +9,14 @@ export default function BoardView({ view, send }: PanelProps) {
   if (!round || !j) return null;
   const { columns, rows } = layoutBoard(round.categories.map((c) => c.questions));
   const total = round.categories.reduce((n, c) => n + c.questions.length, 0);
+  const last = view.state.round_index + 1 >= view.quiz.rounds.length;
 
   return (
     <Stack gap="xs">
       <Text size="xs" c="dimmed">
-        {j.played.length === total ? "Все вопросы сыграны — переходите к следующему туру." : "Сетка · клик открывает вопрос"}
+        {j.played.length === total
+          ? `Все вопросы сыграны: можно ${last ? "завершать игру" : "переходить к следующему туру"}.`
+          : "Сетка · клик открывает вопрос"}
       </Text>
       {/* own layout: Mantine has no board of cells */}
       <div className="board-grid" style={{ gridTemplateColumns: `1.3fr repeat(${Math.max(1, columns.length)}, 1fr)` }}>

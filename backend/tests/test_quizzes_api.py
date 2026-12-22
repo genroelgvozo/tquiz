@@ -353,14 +353,16 @@ def test_question_stages_saved_validated_and_copied(admin_client):
     url = f"/api/questions/{qn['id']}"
     assert admin_client.patch(url, json={"stages": [{**img, "value": 50}] * 3}).status_code == 422
     assert admin_client.patch(url, json={"stages": [{"media_filename": "x.png", "value": 50}]}).status_code == 422
-    p = admin_client.patch(url, json={"stages": [{**img, "value": 50}, {"value": 25}]}).json()
+    p = admin_client.patch(url, json={"stages": [{**img, "value": 50}, {"value": 25, "text": "Снят в 1994"}]}).json()
     stages = p["quiz"]["rounds"][0]["categories"][0]["questions"][0]["stages"]
     assert [s["value"] for s in stages] == [50, 25]
+    assert [s["text"] for s in stages] == ["", "Снят в 1994"]
     assert stages[0]["media"]["kind"] == "image" and stages[1]["media"] is None
     p = admin_client.patch(url, json={"stages": None, "text": "Кадр"}).json()
     assert len(p["quiz"]["rounds"][0]["categories"][0]["questions"][0]["stages"]) == 2
     copy = admin_client.post(f"/api/quizzes/{qid}/copy").json()["quiz"]
     assert [s["value"] for s in copy["rounds"][0]["categories"][0]["questions"][0]["stages"]] == [50, 25]
+    assert copy["rounds"][0]["categories"][0]["questions"][0]["stages"][1]["text"] == "Снят в 1994"
 
 
 def test_stages_rejected_in_free_round(admin_client):
@@ -421,3 +423,121 @@ def test_old_db_gets_answer_media_columns(tmp_path):
     con = sqlite3.connect(tmp_path / "tquiz.db")
     assert con.execute("SELECT answer_media_filename, answer_media_kind FROM question").fetchone() == (None, None)
     con.close()
+
+
+def test_question_alt_answers_saved_and_copied(admin_client):
+    qid = make_quiz(admin_client)
+    rnd = admin_client.post(f"/api/quizzes/{qid}/rounds", json={"title": "Т", "kind": "free"}).json()["quiz"]["rounds"][0]
+    q = admin_client.post(f"/api/rounds/{rnd['id']}/questions", json={}).json()["quiz"]["rounds"][0]["questions"][0]
+    assert q["alt_answers"] == ""
+    p = admin_client.patch(f"/api/questions/{q['id']}", json={"alt_answers": "Питер\nСПб"}).json()
+    assert p["quiz"]["rounds"][0]["questions"][0]["alt_answers"] == "Питер\nСПб"
+    p = admin_client.patch(f"/api/questions/{q['id']}", json={"alt_answers": None}).json()
+    assert p["quiz"]["rounds"][0]["questions"][0]["alt_answers"] == "Питер\nСПб"
+    copied = admin_client.post(f"/api/quizzes/{qid}/copy").json()["quiz"]["rounds"][0]["questions"][0]
+    assert copied["alt_answers"] == "Питер\nСПб"
+
+
+def test_old_db_gets_alt_answers_column(tmp_path):
+    engine = make_engine(tmp_path)
+    con = sqlite3.connect(tmp_path / "tquiz.db")
+    con.execute(
+        "CREATE TABLE question (id INTEGER PRIMARY KEY, round_id INTEGER NOT NULL, category_id INTEGER,"
+        " position INTEGER NOT NULL, text VARCHAR NOT NULL, answer VARCHAR NOT NULL, media_filename VARCHAR,"
+        " media_kind VARCHAR, value INTEGER NOT NULL, is_secret BOOLEAN NOT NULL, nominal INTEGER NOT NULL,"
+        " options JSON NOT NULL, correct_option INTEGER, discuss_seconds INTEGER, input_seconds INTEGER)"
+    )
+    con.execute("INSERT INTO question VALUES (1, 1, NULL, 0, 'В', 'О', NULL, NULL, 0, 0, 1, '[]', NULL, NULL, NULL)")
+    con.commit()
+    con.close()
+    init_db(engine)
+    con = sqlite3.connect(tmp_path / "tquiz.db")
+    assert con.execute("SELECT alt_answers FROM question").fetchone() == ("",)
+    con.close()
+
+
+def test_duplicate_question_copies_every_field_right_after_the_original(admin_client):
+    qid, ids = _free_round_with_questions(admin_client, ["1", "2", "3"])
+    media = admin_client.post("/api/media", files={"file": ("pic.png", b"x" * 10)}).json()
+    answer_media = admin_client.post("/api/media", files={"file": ("ans.mp3", b"x" * 10)}).json()
+    fields = {
+        "answer": "Санкт-Петербург",
+        "alt_answers": "Питер",
+        "media_filename": media["filename"],
+        "media_kind": "image",
+        "answer_media_filename": answer_media["filename"],
+        "answer_media_kind": "audio",
+        "nominal": 3,
+        "bonus": 2,
+        "bonus_answer": "1703",
+        "options": ["А", "Б"],
+        "correct_option": 1,
+        "discuss_seconds": 30,
+        "input_seconds": 10,
+        "auto_timer": True,
+    }
+    admin_client.patch(f"/api/questions/{ids['2']}", json=fields)
+    p = admin_client.post(f"/api/questions/{ids['2']}/duplicate").json()
+    questions = p["quiz"]["rounds"][0]["questions"]
+    assert [q["text"] for q in questions] == ["1", "2", "2", "3"]
+    original, copy = questions[1], questions[2]
+    assert copy["id"] not in ids.values()
+    assert {k: v for k, v in copy.items() if k not in ("id", "position")} == {
+        k: v for k, v in original.items() if k not in ("id", "position")
+    }
+    # files are never deleted with a question, so the copy can share them: the original's removal leaves them served
+    admin_client.delete(f"/api/questions/{original['id']}")
+    assert admin_client.get(copy["media"]["url"]).status_code == 200
+    assert admin_client.get(copy["answer_media"]["url"]).status_code == 200
+
+
+def test_duplicate_question_rejected_in_jeopardy_and_when_locked(admin_client, client):
+    qid = make_quiz(admin_client)
+    rnd = admin_client.post(f"/api/quizzes/{qid}/rounds", json={"title": "Своя", "kind": "jeopardy", "categories": ["Кино"]})
+    jq = rnd.json()["quiz"]["rounds"][0]["categories"][0]["questions"][0]
+    assert admin_client.post(f"/api/questions/{jq['id']}/duplicate").status_code == 422
+    assert admin_client.post("/api/questions/999999/duplicate").status_code == 404
+    qid, ids = _free_round_with_questions(admin_client, ["1"])
+    client.app.state.locked_quiz_id = lambda: qid
+    assert admin_client.post(f"/api/questions/{ids['1']}/duplicate").status_code == 409
+
+
+def _quiz_with_rounds(c, kinds):
+    qid = make_quiz(c)
+    for i, kind in enumerate(kinds):
+        c.post(f"/api/quizzes/{qid}/rounds", json={"title": f"Тур {i + 1}", "kind": kind})
+    rounds = c.get(f"/api/quizzes/{qid}").json()["quiz"]["rounds"]
+    for r in rounds:
+        if r["kind"] == "free":
+            for t in ("а", "б"):
+                q = c.post(f"/api/rounds/{r['id']}/questions", json={}).json()["quiz"]["rounds"]
+                new = next(x for x in q if x["id"] == r["id"])["questions"][-1]
+                c.patch(f"/api/questions/{new['id']}", json={"text": f"{r['title']} {t}"})
+    return qid, c.get(f"/api/quizzes/{qid}").json()["quiz"]["rounds"]
+
+
+def test_move_question_to_another_round_goes_last(admin_client):
+    qid, rounds = _quiz_with_rounds(admin_client, ["free", "free"])
+    first, second = rounds
+    moving = first["questions"][0]
+    p = admin_client.post(f"/api/questions/{moving['id']}/move-to-round", json={"round_id": second["id"]}).json()
+    texts = [[q["text"] for q in r["questions"]] for r in p["quiz"]["rounds"]]
+    assert texts == [["Тур 1 б"], ["Тур 2 а", "Тур 2 б", "Тур 1 а"]]
+    assert p["quiz"]["rounds"][1]["questions"][-1]["id"] == moving["id"]
+
+
+def test_move_question_to_round_only_between_free_rounds_of_the_quiz(admin_client, client):
+    qid, rounds = _quiz_with_rounds(admin_client, ["free", "jeopardy", "free"])
+    free1, jeopardy, free2 = rounds
+    moving = free1["questions"][0]["id"]
+    url = f"/api/questions/{moving}/move-to-round"
+    assert admin_client.post(url, json={"round_id": jeopardy["id"]}).status_code == 422
+    assert admin_client.post(url, json={"round_id": free1["id"]}).status_code == 422
+    assert admin_client.post(url, json={"round_id": 999999}).status_code == 404
+    _, other = _quiz_with_rounds(admin_client, ["free"])
+    assert admin_client.post(url, json={"round_id": other[0]["id"]}).status_code == 422
+    jq = admin_client.post(f"/api/rounds/{jeopardy['id']}/categories", json={"name": "К"}).json()["quiz"]["rounds"][1]
+    jq_id = jq["categories"][0]["questions"][0]["id"]
+    assert admin_client.post(f"/api/questions/{jq_id}/move-to-round", json={"round_id": free2["id"]}).status_code == 422
+    client.app.state.locked_quiz_id = lambda: qid
+    assert admin_client.post(url, json={"round_id": free2["id"]}).status_code == 409

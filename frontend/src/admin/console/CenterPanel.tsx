@@ -1,11 +1,12 @@
-import { Button, Stack, Switch, Table, Text, Title } from "@mantine/core";
+import { Badge, Button, Group, Stack, Switch, Table, Text, Title } from "@mantine/core";
 import { leadersAndRanks } from "../../lib/standings";
 import { ROUND_KINDS } from "../roundKinds";
+import { SectionLabel } from "../ui";
 import BoardView from "./BoardView";
 import FreeQuestionView from "./FreeQuestionView";
 import JeopardyQuestionView from "./JeopardyQuestionView";
-import NextQuestion from "./NextQuestion";
 import ReviewView from "./ReviewView";
+import { roundOverview } from "./roundOverview";
 import type { PanelProps } from "./types";
 
 function LobbyView({ view, send }: PanelProps) {
@@ -50,7 +51,57 @@ function IntroView({ view, send }: PanelProps) {
           Показать заставку тура
         </Button>
       )}
-      <NextQuestion view={view} />
+      <RoundOverview view={view} />
+    </Stack>
+  );
+}
+
+/** Every question of the coming round with its answer: the host skims them before «Начать тур». */
+function RoundOverview({ view }: Pick<PanelProps, "view">) {
+  const round = view.quiz.rounds[view.state.round_index];
+  if (!round) return null;
+  const groups = roundOverview(round);
+  return (
+    <Stack gap="md" w="100%">
+      {groups.map((g, gi) => (
+        <Stack key={gi} gap={4}>
+          <SectionLabel mb={0}>{g.title ?? "Вопросы тура"}</SectionLabel>
+          {g.items.length === 0 ? (
+            <Text c="dimmed">Вопросов нет</Text>
+          ) : (
+            <Table verticalSpacing={6} horizontalSpacing="sm" layout="fixed">
+              <Table.Tbody>
+                {g.items.map((it) => (
+                  <Table.Tr key={it.id}>
+                    <Table.Td w={56} fw={700} valign="top">
+                      {it.label}
+                    </Table.Td>
+                    <Table.Td valign="top">
+                      <Text lineClamp={2} title={it.text}>
+                        {it.text || "(без текста)"}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td w="32%" valign="top">
+                      <Text fw={600} c="green.8" lineClamp={2} title={it.answer}>
+                        {it.answer}
+                      </Text>
+                      {it.marks.length > 0 && (
+                        <Group gap={4} mt={4}>
+                          {it.marks.map((m) => (
+                            <Badge key={m} size="sm">
+                              {m}
+                            </Badge>
+                          ))}
+                        </Group>
+                      )}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          )}
+        </Stack>
+      ))}
     </Stack>
   );
 }

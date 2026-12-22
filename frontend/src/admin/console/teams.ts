@@ -26,6 +26,22 @@ export function teamScore(team: AdminTeam): { main: number; total: number | null
   return team.round_score === null ? { main: team.total, total: null } : { main: team.round_score, total: team.total };
 }
 
+/** The score in words: «в туре 6 · до тура 0» in a round, «всего 200» outside one.
+ * The total counts the closed rounds, so during a round it is the sum before the round. */
+export function scoreLine(team: AdminTeam): string {
+  return team.round_score === null ? `всего ${team.total}` : `в туре ${team.round_score} · до тура ${team.total}`;
+}
+
+/** The order of the team list: by total, highest first, ties in join order. The total counts closed rounds
+ * only, so it never changes during a round and the rows do not move under the host's hand; they reorder
+ * between rounds and after the game. */
+export function orderedTeams<T extends Pick<AdminTeam, "total">>(teams: T[]): T[] {
+  return teams
+    .map((team, i) => ({ team, i }))
+    .sort((a, b) => b.team.total - a.team.total || a.i - b.i)
+    .map((x) => x.team);
+}
+
 /** The hint in the «править» drawer: which round a manual ± goes to (the server picks
  * `score_adjust_round`: the current round in a round, the last closed one between rounds and after the game). */
 export function adjustHint(view: AdminView): string {
