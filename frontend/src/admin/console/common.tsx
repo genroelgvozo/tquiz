@@ -8,8 +8,9 @@ import type { PanelProps } from "./types";
 /**
  * Question text with the host-only answer underneath.
  * `typed`: how much of the text the screen has printed so far; the rest is dimmed.
+ * `answer` null: no answer line (the options with ✓ already show it); `answerTitle` names the line.
  */
-export function QuestionBox(props: { text: string; answer: ReactNode; typed?: number; children?: ReactNode }) {
+export function QuestionBox(props: { text: string; answer: ReactNode | null; answerTitle?: string; typed?: number; children?: ReactNode }) {
   const { text, typed } = props;
   return (
     <Paper bg="gray.0" p="md" fz={24} lh={1.35} style={{ whiteSpace: "pre-wrap" }}>
@@ -28,9 +29,11 @@ export function QuestionBox(props: { text: string; answer: ReactNode; typed?: nu
         </>
       )}
       {props.children}
-      <Text fz="lg" fw={700} c="green.8" mt="xs" lh={1.35}>
-        Ответ: {props.answer}
-      </Text>
+      {props.answer !== null && (
+        <Text fz="lg" fw={700} c="green.8" mt="xs" lh={1.35}>
+          {props.answerTitle ?? "Ответ"}: {props.answer}
+        </Text>
+      )}
     </Paper>
   );
 }
