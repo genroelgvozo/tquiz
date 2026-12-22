@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { ROW_STEP_S, variants } from "../motion";
 import type { Standings } from "../../lib/types";
-import { leadersAndRanks } from "../../lib/standings";
+import { leadersAndRanks, roundCell } from "../../lib/standings";
 
 export default function StandingsTable({
   standings,
@@ -42,8 +42,8 @@ export default function StandingsTable({
               <td className="n">{ranks[i]}</td>
               <td className="name">{r.name}</td>
               {standings.columns.map((c, ci) => (
-                <td key={c.index} className="round">
-                  {c.closed && r.rounds[ci] !== null && r.rounds[ci] !== undefined ? r.rounds[ci] : "—"}
+                <td key={c.index} className={`round${c.current && r.rounds[ci] === null ? " live" : ""}`}>
+                  {roundCell(c, r.rounds[ci])}
                 </td>
               ))}
               <td className="total">

@@ -176,6 +176,8 @@ export interface StandingsColumn {
   index: number;
   title: string;
   closed: boolean;
+  /** The round being played now: a jeopardy one has its live score in the rows, a free-input one has none. */
+  current: boolean;
 }
 
 export interface StandingsRow {

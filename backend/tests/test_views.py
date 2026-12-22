@@ -210,6 +210,7 @@ def test_open_round_points_never_reach_screen_or_team():
         s = screen_view(g, "u")
         assert s.jeopardy is None
         assert all(c.closed is (c.index in g.state.closed_rounds) for c in s.standings.columns)
+        assert [c.current for c in s.standings.columns] == [False, True]
         assert all(r.rounds[1] is None for r in s.standings.rows)
         assert all(r.total == scoring.total(g, g.team(r.team_id)) for r in s.standings.rows)
         assert all(r.total == sum(x for x in r.rounds if x is not None) for r in s.standings.rows)
@@ -408,3 +409,69 @@ def test_screen_and_phone_show_the_current_stage():
     g.apply_admin(Reveal())
     sv = screen_view(g, "u")
     assert sv.jeopardy.question.media.url == img2.url and sv.jeopardy.question.answer == question.answer
+
+
+# ---------- standings during a round ----------
+
+
+def _free_then_jeopardy():
+    """Котики win the free round (closed), then Ёжики take 200 in the jeopardy round being played."""
+    g = new_game(
+        make_quiz(
+            [
+                free_round(1, [q(1, answer="Да")]),
+                jeopardy_round(2, [("К", [q(2, value=200), q(3, value=100)])], buzzer_mode="instant"),
+                free_round(3, [q(4, answer="Да")]),
+            ]
+        )
+    )
+    cats = g.join("Котики").team_id
+    hedgehogs = g.join("Ёжики").team_id
+    g.apply_admin(StartGame())
+    g.apply_admin(StartRound())
+    g.apply_team(cats, SubmitAnswer(text="да"))
+    g.apply_admin(NextRound())
+    g.apply_admin(StartRound())
+    g.apply_admin(OpenCell(question_id=2))
+    reveal(g, g.clock)
+    g.apply_team(hedgehogs, BuzzCmd())
+    g.apply_admin(Judge(correct=True))
+    return g, cats, hedgehogs
+
+
+def test_standings_during_jeopardy_count_the_live_round_score():
+    g, cats, hedgehogs = _free_then_jeopardy()
+    g.apply_admin(SetOverlay(overlay="leaderboard"))
+    st = screen_view(g, "u").standings
+    assert [(c.closed, c.current) for c in st.columns] == [(True, False), (False, True), (False, False)]
+    assert [r.team_id for r in st.rows] == [hedgehogs, cats]
+    assert st.rows[0].rounds == [0, 200, None] and st.rows[0].total == 200
+    assert st.rows[1].rounds == [1, 0, None] and st.rows[1].total == 1
+    # the phones still count only closed rounds in their total
+    assert scoring.total(g, g.team(hedgehogs)) == 0
+
+
+def test_standings_during_free_round_hide_its_score():
+    g, cats, hedgehogs = _free_then_jeopardy()
+    g.apply_admin(NextRound())
+    g.apply_admin(StartRound())
+    g.apply_team(hedgehogs, SubmitAnswer(text="да"))
+    g.apply_admin(AdjustScore(team_id=cats, delta=500))
+    assert scoring.current_round_score(g, g.team(hedgehogs)) == 1
+    for view in (screen_view(g, "u"), admin_view(g, "u", set()).state):
+        st = view.standings
+        assert [(c.closed, c.current) for c in st.columns] == [(True, False), (True, False), (False, True)]
+        assert all(r.rounds[2] is None for r in st.rows)
+        assert [(r.team_id, r.total) for r in st.rows] == [(hedgehogs, 200), (cats, 1)]
+    g.apply_admin(FinishGame())
+    st = screen_view(g, "u").standings
+    assert [(r.team_id, r.rounds[2], r.total) for r in st.rows] == [(cats, 500, 501), (hedgehogs, 1, 201)]
+
+
+def test_standings_before_a_round_starts_have_no_current_column():
+    g = new_game(make_quiz([jeopardy_round(1, [("К", [q(1)])]), free_round(2, [q(2)])]))
+    g.join("А")
+    for cmd in (None, StartGame()):
+        if cmd:
+            g.apply_admin(cmd)
+        assert not any(c.current for c in screen_view(g, "u").standings.columns)
