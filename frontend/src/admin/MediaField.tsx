@@ -32,7 +32,7 @@ export default function MediaField(props: {
     <Input.Wrapper label={props.label} description={props.description}>
       <Stack gap="xs" mt={4}>
         {value && kind === "image" && <Image src={value.url} h={60} w="auto" fit="contain" alt="" />}
-        {value && kind === "audio" && <Box component="audio" w="100%" controls src={value.url} />}
+        {value && kind === "audio" && <Box component="audio" w="100%" controls preload="metadata" src={value.url} />}
         <Group gap="xs">
           <FileButton accept={kind === "image" ? "image/*" : "audio/*"} onChange={upload} disabled={disabled}>
             {(p) => (

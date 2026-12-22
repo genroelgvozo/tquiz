@@ -31,7 +31,7 @@ function MediaThumb({ media }: { media: MediaRef }) {
   return media.kind === "image" ? (
     <Image src={media.url} alt="" maw={260} mah={160} w="auto" fit="contain" radius="sm" />
   ) : (
-    <audio controls src={media.url} preload="none" />
+    <audio controls src={media.url} preload="metadata" />
   );
 }
 
