@@ -317,6 +317,7 @@ export interface TeamFree {
   options: string[];
   extra_field: boolean;
   stakes: boolean;
+  nominal: number;
   input_open: boolean;
   answer: Answer;
   timer: Timer;

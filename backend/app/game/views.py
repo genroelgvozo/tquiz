@@ -161,6 +161,7 @@ class TeamFree(BaseModel):
     options: list[str]
     extra_field: bool
     stakes: bool
+    nominal: int  # for the stake label: right +2 x nominal, wrong -nominal
     input_open: bool
     answer: Answer
     timer: Timer
@@ -450,6 +451,7 @@ def team_view(game: Game, team_id: str) -> TeamView:
             options=list(current.options),
             extra_field=freeinput.has_extra_field(current),
             stakes=rnd.stakes,
+            nominal=current.nominal,
             input_open=freeinput.input_open(game),
             answer=own.model_copy() if own else Answer(),
             timer=free.timer,
