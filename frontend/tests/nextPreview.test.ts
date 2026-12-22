@@ -51,14 +51,9 @@ test("last question and a one-question round give «last»", () => {
   assert.deepEqual(nextPreview(freeView({ index: 0, questions: [{ id: 1 }] })), { kind: "last" });
 });
 
-test("intro of a free round previews the first question", () => {
-  const p = nextPreview(introView({ kind: "free", questions: [{ id: 7 }] }));
-  assert.ok(p?.kind === "question");
-  assert.deepEqual([p.number, p.question.id, p.autoTimer], [1, 7, false]);
-});
-
-test("nothing for review, jeopardy, an empty free round's intro, lobby", () => {
+test("nothing for review, an intro (it lists the whole round), lobby", () => {
   assert.equal(nextPreview(freeView({ index: 0, phase: "review", questions: [{ id: 1 }, { id: 2 }] })), null);
+  assert.equal(nextPreview(introView({ kind: "free", questions: [{ id: 7 }] })), null);
   assert.equal(nextPreview(introView({ kind: "jeopardy", questions: [] })), null);
   assert.equal(nextPreview(introView({ kind: "free", questions: [] })), null);
   assert.equal(nextPreview(lobbyView()), null);

@@ -1,6 +1,7 @@
-import { Alert, Stack, Text } from "@mantine/core";
+import { Alert, Box, Stack, Text } from "@mantine/core";
 import type { ReactNode } from "react";
-import { useServerClock } from "../../lib/clock";
+import { BuzzBar } from "../../components/BuzzBar";
+import { useServerClock, useTicker } from "../../lib/clock";
 import { mediaOnScreen, stageLabel, stageText } from "../../lib/stages";
 import { typedChars } from "../../lib/typing";
 import type { QuestionData, TypingView } from "../../lib/types";
@@ -41,6 +42,7 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
   const firstAt = j.buzzes[0]?.at ?? 0;
 
   let status: ReactNode = null;
+  let bar: ReactNode = null;
   if (j.phase === "question") {
     if (j.answering_team_id) {
       status = (
@@ -58,7 +60,16 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
         </>
       );
     } else if (jeopardyWait(j) === "revealing") status = "Вопрос раскрывается на экране…";
-    else if (jeopardyWait(j) === "bar") status = "Полоска идёт…";
+    else if (jeopardyWait(j) === "bar") {
+      // the same bar as on the hall screen, with the seconds left
+      status = j.bar_ends_at !== null ? <BarSeconds endsAt={j.bar_ends_at} now={now} /> : "Полоска идёт…";
+      if (j.bar_ends_at !== null)
+        bar = (
+          <Box className="light-timer" mt="sm">
+            <BuzzBar endsAt={j.bar_ends_at} seconds={round.bar_seconds} now={now} />
+          </Box>
+        );
+    }
     else if (jeopardyWait(j) === "stage_over") status = "Ошиблись все: покажи следующую подсказку или ответ";
     else
       status = (
@@ -97,8 +108,16 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
           <Text fz="xl" fw={600}>
             {status}
           </Text>
+          {bar}
         </Alert>
       )}
     </Stack>
   );
+}
+
+/** «Полоска: кнопки откроются через 2,4 с», redrawn as the bar runs. */
+function BarSeconds({ endsAt, now }: { endsAt: number; now: () => number }) {
+  useTicker(100);
+  const left = Math.max(0, endsAt - now());
+  return <>Полоска: кнопки откроются через {left.toFixed(1).replace(".", ",")} с</>;
 }

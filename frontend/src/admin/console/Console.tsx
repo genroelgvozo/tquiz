@@ -1,4 +1,4 @@
-import { Anchor, Box, Flex, Paper, ScrollArea, Stack, Text } from "@mantine/core";
+import { Box, Button, Center, Flex, Paper, ScrollArea, Stack, Text, Title } from "@mantine/core";
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSocket } from "../../lib/socket";
@@ -43,18 +43,21 @@ export default function Console() {
         <Text c="dimmed">Подключаемся…</Text>
       </Box>
     );
+  // no game (closed here or in another tab, or a reload after it ended): the console page has no admin
+  // header, so the way back must be a real button
   if (view === null)
     return (
-      <Box p="md">
-        <Paper withBorder p="md">
-          <Stack gap="xs">
-            <Text>Нет активной игры.</Text>
-            <Anchor component={Link} to="/admin" size="sm">
-              Выберите квиз и нажмите «Начать игру»
-            </Anchor>
+      <Center h="100dvh" bg="gray.0" fz="sm" p="md">
+        <Paper withBorder p="xl" maw={420} w="100%">
+          <Stack gap="md" align="flex-start">
+            <Title order={3}>Игра не идёт</Title>
+            <Text>Чтобы провести игру, выберите квиз в списке и нажмите «Начать игру».</Text>
+            <Button component={Link} to="/admin" size="md">
+              К списку квизов
+            </Button>
           </Stack>
         </Paper>
-      </Box>
+      </Center>
     );
 
   const rejoin = view.state.rejoin_requests.length > 0;

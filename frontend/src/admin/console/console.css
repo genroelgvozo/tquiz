@@ -7,6 +7,16 @@
   color: var(--mantine-color-dimmed);
 }
 
+/* the buzzer bar is shared with the hall screen and the phones: on the light admin it is dark on grey */
+.light-timer .buzz-bar {
+  height: 12px;
+  background: var(--mantine-color-gray-3);
+}
+
+.light-timer .buzz-bar-fill {
+  background: var(--mantine-color-dark-6);
+}
+
 /* big jeopardy board in the console centre: category name + one cell per value */
 .board-grid {
   display: grid;

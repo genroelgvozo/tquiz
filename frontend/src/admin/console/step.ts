@@ -180,8 +180,10 @@ function freePlan(view: AdminView): ColumnPlan {
   const free = view.state.free;
   if (!free) return plan(placeholder(""));
   const last = freeTotal(view) - 1;
+  // Space walks the review: «Начать разбор» → «Показать ответ» → «Следующий вопрос →» → … and stops
+  // on «След. тур →» / «Завершить игру», which stay mouse only
   if (free.phase === "review") {
-    if (!free.answer_shown) return plan(slot(sendBtn("review_show_answer", "Показать ответ", { type: "review_show_answer" }, [], "main")));
+    if (!free.answer_shown) return plan(slot(sendBtn("review_show_answer", "Показать ответ", { type: "review_show_answer" }, ["space"], "main")));
     if (free.review_index < last) {
       const index = free.review_index + 1;
       return plan(slot(sendBtn(`review_goto:${index}`, "Следующий вопрос →", { type: "review_goto", index }, ["space"], "main")));
@@ -206,7 +208,8 @@ function freePlan(view: AdminView): ColumnPlan {
       const index = free.index + 1;
       return plan(slot({ key: `free_goto:${index}`, label: "Следующий вопрос →", run: { type: "free_goto", index }, keys: ["space"], tone: "main" }));
     }
-    return plan(slot(stepBtn("start_review", "Начать разбор")));
+    // the last question is over: starting the review asks nothing (see stepConfirm), so Space may press it
+    return plan(slot({ ...stepBtn("start_review", "Начать разбор"), keys: ["space"] }));
   }
   return plan(slot(sendBtn("timer_start", "▶ Запустить таймер", { type: "timer_start" }, ["space"], "main")));
 }
@@ -261,7 +264,12 @@ function unfinishedMessage(unchecked: number, question: string): string {
 export function stepConfirm(view: AdminView, action: StepAction): ConfirmSpec | null {
   const st = view.state;
   switch (action) {
-    case "start_game":
+    case "start_game": {
+      const teams = st.teams;
+      return teams.length === 0
+        ? { title: "Начать игру без команд?", message: "Ещё ни одна команда не подключилась.", confirmLabel: "Старт", danger: true }
+        : { title: "Начать игру?", message: `Подключилось команд: ${teams.length} (${teams.map((t) => t.name).join(", ")}).`, confirmLabel: "Старт" };
+    }
     case "start_round":
       return null;
     case "next_round": {
