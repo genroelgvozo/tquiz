@@ -145,11 +145,13 @@ export default function QuestionForm({
   };
 
   // the options go as a whole list once it is valid (2–4, none empty): typing saves after a pause, a click at once
-  const optionsSaver = useDebouncedSave<{ options: string[]; correct: number | null }>(({ options: next, correct: nextCorrect }) => {
-    const filled = next.map((o) => o.trim());
-    if (filled.length > 0 && (filled.length < 2 || filled.some((o) => !o))) return undefined; // wait until valid
-    return patch({ options: filled, correct_option: filled.length ? nextCorrect : null });
-  });
+  const optionsSaver = useDebouncedSave<{ options: string[]; correct: number | null }>(
+    ({ options: next, correct: nextCorrect }) => {
+      const filled = next.map((o) => o.trim());
+      if (filled.length > 0 && (filled.length < 2 || filled.some((o) => !o))) return undefined; // wait until valid
+      return patch({ options: filled, correct_option: filled.length ? nextCorrect : null });
+    },
+  );
   const saveOptions = (next: string[], nextCorrect: number | null, now = false) => {
     optionsSaver.schedule({ options: next, correct: nextCorrect });
     if (now) void optionsSaver.flush();

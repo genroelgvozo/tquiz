@@ -110,7 +110,11 @@ export function useAutosaveField<D>(saved: D, save: SaveFn<D>): AutosaveField<D>
 
 type Controlled = "value" | "defaultValue" | "onChange" | "onFocus" | "onBlur";
 
-export function AutoTextarea({ value, onSave, ...props }: Omit<TextareaProps, Controlled> & { value: string; onSave: SaveFn<string> }) {
+export function AutoTextarea({
+  value,
+  onSave,
+  ...props
+}: Omit<TextareaProps, Controlled> & { value: string; onSave: SaveFn<string> }) {
   const field = useAutosaveField(value, onSave);
   return (
     <Textarea
@@ -123,7 +127,11 @@ export function AutoTextarea({ value, onSave, ...props }: Omit<TextareaProps, Co
   );
 }
 
-export function AutoTextInput({ value, onSave, ...props }: Omit<TextInputProps, Controlled> & { value: string; onSave: SaveFn<string> }) {
+export function AutoTextInput({
+  value,
+  onSave,
+  ...props
+}: Omit<TextInputProps, Controlled> & { value: string; onSave: SaveFn<string> }) {
   const field = useAutosaveField(value, onSave);
   return (
     <TextInput

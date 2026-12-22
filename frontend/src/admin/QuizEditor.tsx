@@ -109,10 +109,7 @@ export default function QuizEditor() {
     [],
   );
 
-  const mutate: Mutate = useCallback(
-    async (method, path, body) => (await request(method, path, body)) !== null,
-    [request],
-  );
+  const mutate: Mutate = useCallback(async (method, path, body) => (await request(method, path, body)) !== null, [request]);
 
   // fields report the edits waiting for their timer and flush them when the page unloads
   const waiting = useRef(new Set<object>());
@@ -384,7 +381,9 @@ export default function QuizEditor() {
                                       <Stack gap={0} align="center">
                                         <span>{q.value}</span>
                                         <Text span fz={11} lh="14px" h={14}>
-                                          {[q.is_secret && "🎁", q.media && (q.media.kind === "audio" ? "♪" : "▣")].filter(Boolean).join(" ")}
+                                          {[q.is_secret && "🎁", q.media && (q.media.kind === "audio" ? "♪" : "▣")]
+                                            .filter(Boolean)
+                                            .join(" ")}
                                         </Text>
                                       </Stack>
                                     </Button>

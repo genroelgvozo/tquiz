@@ -151,9 +151,7 @@ export default function RoundSettings({
             <NumberField value={round.discuss_seconds} onSave={(v) => patch({ discuss_seconds: v })} />
           </Input.Wrapper>
           <NumberField label="Ввод ответа, секунд" value={round.input_seconds} onSave={(v) => patch({ input_seconds: v })} />
-          {round.questions.length > 0 && (
-            <RoundNominalField round={round} mutate={mutate} />
-          )}
+          {round.questions.length > 0 && <RoundNominalField round={round} mutate={mutate} />}
           <Checkbox
             label="Ставки (верно ×2, неверно −1 номинал)"
             checked={round.stakes}
