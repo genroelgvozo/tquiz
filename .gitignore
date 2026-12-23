@@ -19,6 +19,7 @@ dist/
 
 # runtime data (sqlite, uploaded media)
 data/
+data.*/
 
 # os / editors
 .DS_Store
