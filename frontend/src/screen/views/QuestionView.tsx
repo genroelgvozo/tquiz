@@ -2,18 +2,22 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useState, type ReactNode } from "react";
 import type { ScreenQuestion, TypingView } from "../../lib/types";
 import { partDelays, variants } from "../motion";
+import { answerSize, optionsSize, questionTextSize } from "../questionSize";
 import type { Entrance } from "../scene";
 import { SceneHeader } from "./SceneHeader";
 import { TypedText } from "./TypedText";
 
 /** Options as «A …», «B …»; once the answer is shown the right one stands out on the accent, the rest fade. */
-function Options({ options, highlight }: { options: string[]; highlight: number | null }) {
+function Options({ options, highlight, underPicture }: { options: string[]; highlight: number | null; underPicture: boolean }) {
   return (
-    <ol className={`scr-options${highlight !== null ? " marked" : ""}`}>
+    <ol
+      className={`scr-options${highlight !== null ? " marked" : ""}`}
+      style={{ fontSize: `${optionsSize(options, underPicture)}em` }}
+    >
       {options.map((o, i) => (
         <li key={i} className={i === highlight ? "correct" : undefined}>
           <span className="scr-opt-letter">{String.fromCharCode(65 + i)}</span>
-          {o}
+          <span className="scr-opt-text">{o}</span>
         </li>
       ))}
     </ol>
@@ -41,7 +45,9 @@ function FadeInImage({ src }: { src: string }) {
 }
 
 /**
- * The question itself under the header: text, media, options, the answer line and the footer.
+ * The question itself under the header: text, picture, options, the answer line and the footer.
+ * Without a picture the text (or, under it, the options) stands in the middle: the spacer above and the block below
+ * share the free room equally, so the answer and the footer come into the lower half without moving it.
  * Its container (a flex column, see .scr-q-body) is up to the caller.
  */
 export function QuestionBody({
@@ -59,10 +65,18 @@ export function QuestionBody({
   /** The text steps back while the answer is shown. */
   dimText?: boolean;
 }) {
+  const picture = q.media?.kind === "image" ? q.media : null;
+  const hasOptions = q.options.length > 0;
+  const textCentred = !picture && !hasOptions;
   return (
     <>
+      {textCentred && <div className="scr-q-spacer" />}
+      {/* glides to its new place when a picture (of the answer or a hint) or a hint text takes the room */}
       <motion.div
         className="scr-q-text"
+        style={{ fontSize: `${questionTextSize(q.text ?? "", !textCentred)}em` }}
+        layout="position"
+        layoutDependency={`${textCentred}|${q.hint ?? ""}`}
         variants={variants.textStep}
         initial={false}
         animate={dimText ? "dim" : "normal"}
@@ -82,44 +96,41 @@ export function QuestionBody({
         So the answer's picture, which comes with the answer, never moves the answer line. Inside, keyed by the file: the
         next hint stage of a jeopardy question (or the answer) slides its picture in instead of the last one.
       */}
-      {q.media?.kind === "image" && (
+      {picture && (
         <div className="scr-q-media">
           <AnimatePresence initial={false} mode="wait">
-            <motion.div key={q.media.url} className="scr-q-image" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
-              <FadeInImage src={q.media.url} />
+            <motion.div key={picture.url} className="scr-q-image" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
+              <FadeInImage src={picture.url} />
             </motion.div>
           </AnimatePresence>
         </div>
       )}
-      <AnimatePresence initial={false} mode="wait">
-        {q.media?.kind === "audio" && (
-          <motion.div key={q.media.url} className="scr-q-audio" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
-            ♪
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {q.options.length > 0 && <Options options={q.options} highlight={q.highlight_option} />}
-      {/* its own presence: an answer already there when the scene is drawn shows at once, a new one pops up */}
-      <AnimatePresence initial={false}>
-        {q.answer !== null && (
-          <motion.div
-            key="answer"
-            className="scr-answer"
-            variants={variants.pop}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-          >
-            Ответ: <span className="scr-accent">{q.answer}</span>
-            {q.bonus_answer !== null && (
-              <div>
-                <span className="scr-accent">{q.bonus_answer}</span>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <div className="scr-q-footer">{footer}</div>
+      {!picture && hasOptions && <div className="scr-q-spacer" />}
+      {hasOptions && <Options options={q.options} highlight={q.highlight_option} underPicture={picture !== null} />}
+      <div className={`scr-q-below${picture ? "" : " half"}`}>
+        {/* its own presence: an answer already there when the scene is drawn shows at once, a new one pops up */}
+        <AnimatePresence initial={false}>
+          {q.answer !== null && (
+            <motion.div
+              key="answer"
+              className="scr-answer"
+              style={{ fontSize: `${answerSize(q.answer, hasOptions)}em` }}
+              variants={variants.pop}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+            >
+              Ответ: <span className="scr-accent">{q.answer}</span>
+              {q.bonus_answer !== null && (
+                <div>
+                  <span className="scr-accent">{q.bonus_answer}</span>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <div className="scr-q-footer">{footer}</div>
+      </div>
     </>
   );
 }

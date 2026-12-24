@@ -140,7 +140,7 @@ const bigTitle = {
 } satisfies Variants;
 export const titleFlyTransition = { layout: { duration: sec(TITLE_FLY_MS), ease: MOVE_EASE } } satisfies Transition;
 
-/** The question text steps back (from its top left corner) while the answer is shown. */
+/** The question text steps back while the answer is shown. */
 const textStep = {
   normal: { opacity: 1, scale: 1, transition: { duration: 0.3, ease: "easeOut" } },
   dim: { opacity: 0.55, scale: 0.9, transition: { duration: 0.3, ease: "easeOut" } },

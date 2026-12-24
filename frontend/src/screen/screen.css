@@ -473,12 +473,35 @@
   font-size: 1.1em;
 }
 
+/* font size: questionSize.ts */
 .scr-q-text {
-  font-size: 2em;
   line-height: 1.3;
   max-width: 90%;
-  /* steps back towards the top left corner while the answer is shown */
-  transform-origin: left top;
+  align-self: center;
+  text-align: center;
+  /* line breaks typed in the editor stay (a poem) */
+  white-space: pre-wrap;
+}
+
+/* the free room above what stands in the middle; .scr-q-below.half takes as much under it */
+.scr-q-spacer {
+  flex: 1 1 0;
+}
+
+/* the answer line and the footer */
+.scr-q-below {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5vh;
+}
+
+.scr-q-below.half {
+  flex: 1 1 0;
+}
+
+/* room for the answer line and the timer from the start: the answer does not push the options up */
+.scr-options + .scr-q-below.half {
+  min-height: 7.2em;
 }
 
 /* typewriter: the caret takes no room (no break opportunity, no shift), the unprinted rest keeps its place */
@@ -516,6 +539,7 @@
   font-size: 1.6em;
   line-height: 1.3;
   max-width: 90%;
+  align-self: center;
   white-space: pre-wrap;
   padding-left: 0.6em;
   border-left: 0.15em solid var(--accent);
@@ -541,39 +565,50 @@
   object-fit: contain;
 }
 
-.scr-q-audio {
-  font-size: 4em;
-  color: var(--text);
-}
-
+/* two columns of equal cards: 2×2 for four options; font size: questionSize.ts */
 .scr-options {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.15em;
-  font-size: 1.5em;
-  line-height: 1.5;
+  align-self: center;
+  width: 90%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 0.5em;
+  line-height: 1.25;
 }
 
-/* the padding is room for the highlight; the negative margin keeps the letters in line with the question text */
 .scr-options li {
-  margin-left: -0.4em;
-  padding: 0 0.4em;
-  border-radius: 0.3em;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0.4em 0.8em;
+  border-radius: 0.4em;
+  background-color: var(--surface);
   transition:
     background-color 0.4s,
     color 0.4s,
     opacity 0.4s;
 }
 
+/* the third of three stands in the middle of its row */
+.scr-options li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - 0.25em);
+}
+
 .scr-opt-letter {
-  margin-right: 0.5em;
+  margin-right: 0.6em;
   color: var(--accent);
   font-weight: 800;
   transition: color 0.4s;
+}
+
+.scr-opt-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* the answer is shown: the right option on the accent, the rest fade */
@@ -592,9 +627,8 @@
 }
 
 .scr-answer {
-  align-self: flex-start;
-  transform-origin: left center;
-  font-size: 2em;
+  align-self: center;
+  text-align: center;
   font-weight: 600;
 }
 
