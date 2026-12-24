@@ -42,10 +42,12 @@ class QuestionData(BaseModel):
     id: int
     position: int = 0
     text: str = ""
+    text_left: bool = False
     answer: str = ""
     media: MediaRef | None = None
     # replaces the media of the question (or of its hint stage) on the screen once the answer is shown
     answer_media: MediaRef | None = None
+    answer_in_place: bool = False  # the screen shows the answer instead of the question's text
     value: int = 0
     is_secret: bool = False
     nominal: int = 1
@@ -150,9 +152,11 @@ def _question_data(q: Question) -> QuestionData:
         id=q.id,
         position=q.position,
         text=q.text,
+        text_left=q.text_left,
         answer=q.answer,
         media=media,
         answer_media=answer_media,
+        answer_in_place=q.answer_in_place,
         value=q.value,
         is_secret=q.is_secret,
         nominal=q.nominal,

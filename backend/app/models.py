@@ -57,12 +57,14 @@ class Question(SQLModel, table=True):
     category_id: int | None = Field(default=None, index=True, foreign_key="category.id")
     position: int = 0
     text: str = ""
+    text_left: bool = False  # the lines of the text start at one left edge (a poem), the block stays centred
     answer: str = ""
     media_filename: str | None = None
     media_kind: str | None = None  # "image" | "audio"
     # shown on the screen instead of the question's media once the answer is shown
     answer_media_filename: str | None = None
     answer_media_kind: str | None = None
+    answer_in_place: bool = False  # the screen shows the answer instead of the question's text, not under it
     # jeopardy
     value: int = 0
     is_secret: bool = False

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { TypingView } from "../../lib/types";
+import { pieces, slicePieces } from "../../lib/markup";
 import { caretOf, typedChars } from "../../lib/typing";
+import { Marked } from "./Marked";
 
 /** Re-renders the component on every frame while `active`. */
 function useFrames(active: boolean): void {
@@ -22,15 +24,17 @@ function useFrames(active: boolean): void {
  * invisible so it holds its place and the layout never jumps. Without printing (`typing` null) the whole text.
  */
 export function TypedText({ text, typing, now }: { text: string; typing: TypingView | null; now: () => number }) {
-  const printed = typedChars(typing, now(), text.length);
-  const caret = caretOf(typing, printed, text.length);
+  const list = pieces(text);
+  const length = list.reduce((n, p) => n + p.text.length, 0);
+  const printed = typedChars(typing, now(), length);
+  const caret = caretOf(typing, printed, length);
   useFrames(caret === "blink");
-  if (typing === null || printed >= text.length) return <>{text}</>;
+  if (typing === null || printed >= length) return <Marked list={list} />;
   return (
     <>
-      {text.slice(0, printed)}
+      <Marked list={slicePieces(list, 0, printed)} />
       {caret !== "none" && <span className={`scr-caret${caret === "still" ? " still" : ""}`} aria-hidden="true" />}
-      <span className="scr-typed-rest">{text.slice(printed)}</span>
+      <span className="scr-typed-rest"><Marked list={slicePieces(list, printed, length)} /></span>
     </>
   );
 }

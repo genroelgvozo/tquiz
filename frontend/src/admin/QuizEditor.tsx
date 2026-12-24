@@ -21,6 +21,7 @@ import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, uploadMedia } from "../lib/api";
+import { plainText } from "../lib/markup";
 import type { EditorPayload, QuestionData, RoundData } from "../lib/types";
 import { AutoTextInput, SaveIndicator, SaveTrackerContext, type SaveTracker } from "./autosave";
 import { confirmDialog, newRoundDialog, promptDialog } from "./dialogs";
@@ -376,7 +377,7 @@ export default function QuizEditor() {
                                       color={incomplete ? "orange" : undefined}
                                       // a light button has no border of its own: the secret's dash takes the text colour
                                       style={q.is_secret ? { borderStyle: "dashed", ...(incomplete && { borderColor: "currentColor" }) } : undefined}
-                                      title={missing.length > 0 ? `Не заполнено: ${missing.join(", ")}` : q.text}
+                                      title={missing.length > 0 ? `Не заполнено: ${missing.join(", ")}` : plainText(q.text)}
                                       onClick={() => setSelection({ kind: "question", id: q.id })}
                                     >
                                       <Stack gap={0} align="center">
@@ -421,7 +422,7 @@ export default function QuizEditor() {
                                               label={
                                                 <>
                                                   {qi + 1}.{" "}
-                                                  {q.text || (
+                                                  {plainText(q.text) || (
                                                     <Text span c="dimmed" inherit>
                                                       пустой вопрос
                                                     </Text>

@@ -128,14 +128,14 @@ export function AutoTextarea({
   );
 }
 
-/** A textarea for a text the screen shows: it also takes non-breaking spaces. */
+/** A textarea for a text the screen shows: it also takes non-breaking spaces and marks. */
 export function AutoNbspTextarea({
   value,
   onSave,
   ...props
 }: Omit<TextareaProps, Controlled> & { value: string; onSave: SaveFn<string> }) {
   const field = useAutosaveField(value, onSave);
-  const nbsp = useNbspField<HTMLTextAreaElement>(field.value, field.onChange);
+  const nbsp = useNbspField<HTMLTextAreaElement>(field.value, field.onChange, true);
   return <Textarea {...props} {...nbsp} onFocus={field.onFocus} onBlur={field.onBlur} />;
 }
 

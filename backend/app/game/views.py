@@ -75,9 +75,12 @@ class RoundPublic(BaseModel):
 class ScreenQuestion(BaseModel):
     title: str
     text: str | None
+    text_left: bool = False
     media: MediaRef | None
     options: list[str]
     answer: str | None
+    # the answer is shown and takes the place of the text
+    answer_in_place: bool = False
     # option index to highlight after the answer is shown (named so that `correct_option` never appears)
     highlight_option: int | None = None
     # the reference for the bonus of a free-input question, with the answer and only then
@@ -346,9 +349,11 @@ def _screen_jeopardy(game: Game, rnd: RoundData) -> ScreenJeopardy:
         question = ScreenQuestion(
             title=_jeopardy_label(rnd, current, j.stage),
             text=None if j.phase == "secret" else current.text,
+            text_left=current.text_left,
             media=None if j.phase == "secret" else current.media_on_screen(j.stage, j.phase == "answer"),
             options=[],
             answer=current.answer if j.phase == "answer" else None,
+            answer_in_place=j.phase == "answer" and _in_place(current),
             highlight_option=None,
             hint=(current.hint_at(j.stage).strip() or None) if j.phase != "secret" else None,
         )
@@ -386,14 +391,21 @@ def _screen_free(game: Game, rnd: RoundData) -> ScreenFree:
         question=ScreenQuestion(
             title=f"Вопрос {index + 1} из {total}",
             text=current.text,
+            text_left=current.text_left,
             media=current.media_on_screen(0, show_answer),
             options=list(current.options),
             answer=_revealed_answer(current) if show_answer else None,
+            answer_in_place=show_answer and _in_place(current),
             highlight_option=current.correct_option if show_answer else None,
             bonus_answer=current.bonus_answer if show_answer and current.bonus > 0 and current.bonus_answer.strip() else None,
         ),
         answered=freeinput.answered_count(game) if freeinput.input_open(game) else None,
     )
+
+
+def _in_place(question: QuestionData) -> bool:
+    """Only a written answer replaces the text: a correct option alone says nothing without the question."""
+    return question.answer_in_place and bool(question.answer.strip())
 
 
 def _revealed_answer(question: QuestionData) -> str:

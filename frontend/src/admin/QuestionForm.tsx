@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Box,
   Button,
+  Checkbox,
   FileButton,
   Group,
   Image,
@@ -238,6 +239,12 @@ export default function QuestionForm({
   return (
     <Stack>
       {textField("Текст вопроса", "text", 4)}
+      <Checkbox
+        label="Строки по левому краю"
+        description="Для стихов: блок стоит по центру экрана, а строки в нём начинаются с одного края"
+        checked={question.text_left}
+        onChange={(e) => patch({ text_left: e.currentTarget.checked })}
+      />
       {textField(
         "Правильный ответ (видишь только ты)",
         "answer",
@@ -247,6 +254,15 @@ export default function QuestionForm({
           ? "Необязательно, правильным считается отмеченный вариант. Если заполнить, экран покажет этот текст как ответ"
           : undefined,
       )}
+      <Checkbox
+        label="Показать ответ вместо вопроса"
+        description={
+          "Ответ встанет на место текста вопроса, без строки «Ответ». Например, тот же текст с заполненным пропуском" +
+          (!isJeopardy && options.length === 0 ? ". Само пропущенное слово впиши в «Тоже засчитывать»" : "")
+        }
+        checked={question.answer_in_place}
+        onChange={(e) => patch({ answer_in_place: e.currentTarget.checked })}
+      />
       {!isJeopardy && options.length === 0 && (
         <AutoTextarea
           label="Тоже засчитывать (по одному в строке)"

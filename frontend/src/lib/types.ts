@@ -29,10 +29,14 @@ export interface QuestionData {
   id: number;
   position: number;
   text: string;
+  /** The lines start at one left edge (a poem); the block itself stays centred. */
+  text_left: boolean;
   answer: string;
   media: MediaRef | null;
   /** Replaces `media` (or the hint stage's media) on the screen once the answer is shown. */
   answer_media: MediaRef | null;
+  /** The screen shows the answer instead of the text, not under it. */
+  answer_in_place: boolean;
   value: number;
   is_secret: boolean;
   nominal: number;
@@ -225,7 +229,11 @@ export interface ScreenQuestion {
   text: string | null;
   media: MediaRef | null;
   options: string[];
+  /** The lines start at one left edge (a poem); the block itself stays centred. */
+  text_left: boolean;
   answer: string | null;
+  /** The answer is shown and takes the place of the text. */
+  answer_in_place: boolean;
   highlight_option: number | null;
   bonus_answer: string | null;
   /** The text of the open hint of a «Своя игра» question; never one that has not opened yet. */

@@ -173,6 +173,18 @@ test("stepConfirm: start_game names the teams that joined", () => {
   });
 });
 
+test("the standings cover the intro: the main button shows it first", () => {
+  const v = view({ stage: "intro", round_index: 1 });
+  v.state.overlay = "leaderboard";
+  const m = columnPlan(v).main;
+  assert.deepEqual(m.kind === "button" && [m.button.label, m.button.run, m.button.keys], [
+    "Показать заставку тура",
+    { type: "send", command: { type: "set_overlay", overlay: null } },
+    [],
+  ]);
+  assert.deepEqual(menuItems(v).map((i) => i.label), ["Начать тур без заставки", "Пропустить тур", "Завершить игру"]);
+});
+
 test("stepConfirm: start_round is null", () => {
   assert.equal(stepConfirm(view({ stage: "intro", round_index: 0 }), "start_round"), null);
 });

@@ -1,9 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useState, type ReactNode } from "react";
+import { pieces, plainText } from "../../lib/markup";
 import type { ScreenQuestion, TypingView } from "../../lib/types";
 import { partDelays, variants } from "../motion";
 import { answerSize, optionsSize, questionTextSize } from "../questionSize";
 import type { Entrance } from "../scene";
+import { Marked } from "./Marked";
 import { SceneHeader } from "./SceneHeader";
 import { TypedText } from "./TypedText";
 
@@ -68,25 +70,38 @@ export function QuestionBody({
   const picture = q.media?.kind === "image" ? q.media : null;
   const hasOptions = q.options.length > 0;
   const textCentred = !picture && !hasOptions;
+  const inPlace = q.answer_in_place && q.answer !== null;
+  const text = (inPlace ? q.answer : q.text) ?? "";
   return (
     <>
       {/* always there: it folds when a picture (of the answer or a hint) comes, so the text glides up. Not Motion's
           `layout`: in the review it measured the next question wrong and flew it in from below. */}
       <div className={`scr-q-spacer top${textCentred ? "" : " folded"}`} />
       <motion.div
-        className="scr-q-text"
-        style={{ fontSize: `${questionTextSize(q.text ?? "", !textCentred)}em` }}
+        className={`scr-q-text${q.text_left ? " left" : ""}`}
         variants={variants.textStep}
         initial={false}
-        animate={dimText ? "dim" : "normal"}
+        animate={dimText && !inPlace ? "dim" : "normal"}
       >
-        {typing && now ? <TypedText text={q.text ?? ""} typing={typing} now={now} /> : q.text}
+        {/* the answer shown in place of the question fades in instead of its text */}
+        <AnimatePresence initial={false} mode="wait">
+          <motion.div
+            key={inPlace ? "answer" : "question"}
+            style={{ fontSize: `${questionTextSize(plainText(text), !textCentred)}em` }}
+            variants={variants.fade}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+          >
+            {typing && now ? <TypedText text={text} typing={typing} now={now} /> : <Marked list={pieces(text)} />}
+          </motion.div>
+        </AnimatePresence>
       </motion.div>
       {/* the text of the open hint: the next hint slides its text in instead of the last one, like its media */}
       <AnimatePresence initial={false} mode="wait">
         {q.hint && (
           <motion.div key={q.hint} className="scr-q-hint" variants={variants.slide} initial="hidden" animate="visible" exit="exit">
-            {q.hint}
+            <Marked list={pieces(q.hint)} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -109,20 +124,29 @@ export function QuestionBody({
       <div className={`scr-q-below${picture ? "" : " half"}`}>
         {/* its own presence: an answer already there when the scene is drawn shows at once, a new one pops up */}
         <AnimatePresence initial={false}>
-          {q.answer !== null && (
+          {q.answer !== null && !(inPlace && q.bonus_answer === null) && (
             <motion.div
               key="answer"
               className="scr-answer"
-              style={{ fontSize: `${answerSize(q.answer, hasOptions)}em` }}
+              style={{ fontSize: `${answerSize(plainText(q.answer), hasOptions)}em` }}
               variants={variants.pop}
               initial="hidden"
               animate="visible"
               exit="exit"
             >
-              Ответ: <span className="scr-accent">{q.answer}</span>
+              {!inPlace && (
+                <>
+                  Ответ:{" "}
+                  <span className="scr-accent">
+                    <Marked list={pieces(q.answer)} />
+                  </span>
+                </>
+              )}
               {q.bonus_answer !== null && (
                 <div>
-                  <span className="scr-accent">{q.bonus_answer}</span>
+                  <span className="scr-accent">
+                    <Marked list={pieces(q.bonus_answer)} />
+                  </span>
                 </div>
               )}
             </motion.div>

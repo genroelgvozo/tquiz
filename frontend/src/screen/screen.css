@@ -483,6 +483,17 @@
   white-space: pre-wrap;
 }
 
+/* the block is as wide as its longest line and stays centred */
+.scr-q-text.left {
+  text-align: left;
+}
+
+/* a piece marked in the editor */
+.scr-mark {
+  color: var(--accent);
+  font-weight: 800;
+}
+
 /* the free room above what stands in the middle; .scr-q-below.half takes as much under it */
 .scr-q-spacer {
   flex: 1 1 0;

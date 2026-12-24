@@ -221,7 +221,10 @@ export function columnPlan(view: AdminView): ColumnPlan {
     case "lobby":
       return plan(slot(stepBtn("start_game", "Старт")));
     case "intro":
-      return plan(slot(stepBtn("start_round", "Начать тур")));
+      // after a round the standings cover the intro: the next step takes them off, or the title would never be seen
+      return view.state.overlay === "leaderboard"
+        ? plan(slot(sendBtn("show_intro", "Показать заставку тура", { type: "set_overlay", overlay: null }, [], "main")))
+        : plan(slot(stepBtn("start_round", "Начать тур")));
     case "jeopardy":
       return jeopardyPlan(view);
     case "free":
@@ -246,6 +249,7 @@ export function menuItems(view: AdminView): MenuItem[] {
   const last = isLastRound(view);
   const items: MenuItem[] = [];
   if (st.stage === "intro") {
+    if (st.overlay === "leaderboard") items.push({ action: "start_round", label: "Начать тур без заставки" });
     if (!last) items.push({ action: "next_round", label: "Пропустить тур" });
   } else if (st.stage === "free" && st.free?.phase === "question" && !answerEach(view)) {
     items.push({ action: "start_review", label: "Начать разбор" });

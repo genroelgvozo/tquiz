@@ -2,6 +2,7 @@ import { Box, Button, Center, Flex, Paper, ScrollArea, Stack, Text, Title } from
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSocket } from "../../lib/socket";
+import { plainQuiz } from "../../lib/markup";
 import type { AdminCommand, AdminView, ServerMessage } from "../../lib/types";
 import { notifyError } from "../notify";
 import ActionColumn from "./ActionColumn";
@@ -20,7 +21,7 @@ export default function Console() {
   const [teamsOpen, setTeamsOpen] = useState(false);
 
   const onMessage = useCallback((m: ServerMessage<AdminView>) => {
-    if (m.type === "state") setView(m.view);
+    if (m.type === "state") setView(m.view && { ...m.view, quiz: plainQuiz(m.view.quiz) });
     else if (m.type === "error") notifyError(m.message);
   }, []);
   const { send: rawSend, status } = useSocket<AdminView>("/ws/admin", onMessage);

@@ -1,4 +1,4 @@
-import { Badge, Button, Group, Stack, Switch, Table, Text, Title } from "@mantine/core";
+import { Badge, Group, Stack, Switch, Table, Text, Title } from "@mantine/core";
 import { leadersAndRanks } from "../../lib/standings";
 import { ROUND_KINDS } from "../roundKinds";
 import { SectionLabel } from "../ui";
@@ -36,7 +36,7 @@ function LobbyView({ view, send }: PanelProps) {
   );
 }
 
-function IntroView({ view, send }: PanelProps) {
+function IntroView({ view }: Pick<PanelProps, "view">) {
   const st = view.state;
   const round = view.quiz.rounds[st.round_index];
   if (!round) return null;
@@ -46,11 +46,6 @@ function IntroView({ view, send }: PanelProps) {
         Тур {st.round_index + 1} из {view.quiz.rounds.length} · {ROUND_KINDS[round.kind].title} · {round.title}
       </Text>
       <Text fz="lg">На экране: {st.overlay === "leaderboard" ? "сводная таблица" : "заставка тура"}</Text>
-      {st.overlay === "leaderboard" && (
-        <Button variant="default" onClick={() => send({ type: "set_overlay", overlay: null })}>
-          Показать заставку тура
-        </Button>
-      )}
       <RoundOverview view={view} />
     </Stack>
   );
@@ -152,7 +147,7 @@ export default function CenterPanel({ view, send }: PanelProps) {
     case "lobby":
       return <LobbyView view={view} send={send} />;
     case "intro":
-      return <IntroView view={view} send={send} />;
+      return <IntroView view={view} />;
     case "jeopardy":
       return st.jeopardy?.phase === "board" ? <BoardView view={view} send={send} /> : <JeopardyQuestionView view={view} send={send} />;
     case "free":
