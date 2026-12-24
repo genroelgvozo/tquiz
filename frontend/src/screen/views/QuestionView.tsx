@@ -136,8 +136,9 @@ export function QuestionBody({
             </motion.div>
           )}
         </AnimatePresence>
-        <div className="scr-q-footer">{footer}</div>
+        {footer && <div className="scr-q-footer-room" />}
       </div>
+      {footer && <div className="scr-q-footer">{footer}</div>}
     </>
   );
 }

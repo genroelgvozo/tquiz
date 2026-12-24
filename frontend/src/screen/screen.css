@@ -614,13 +614,18 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  padding: 0.4em 0.8em;
+  padding: 0.35em 0.55em;
   border-radius: 0.4em;
   background-color: var(--surface);
   transition:
     background-color 0.4s,
     color 0.4s,
     opacity 0.4s;
+}
+
+/* the QR has narrowed the column already: the cards keep about the same width as without it */
+.scr-qr-on .scr-options {
+  width: 100%;
 }
 
 /* the third of three stands in the middle of its row */
@@ -631,7 +636,7 @@
 }
 
 .scr-opt-letter {
-  margin-right: 0.6em;
+  margin-right: 0.45em;
   color: var(--accent);
   font-weight: 800;
   transition: color 0.4s;
@@ -663,11 +668,22 @@
   font-weight: 600;
 }
 
+/* always at the bottom of the screen: a tall answer or options never move the timer */
 .scr-q-footer {
-  margin-top: auto;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-direction: column;
   gap: 2vh;
+}
+
+/* what the footer covers: the count with the timer, or «Отвечают» */
+.scr-q-footer-room {
+  flex: none;
+  margin-top: auto;
+  height: calc(3.6em + 2vh);
 }
 
 /* with the join QR on, the question's column ends before it: the picture, the answer line, the timer and «Отвечают»
@@ -731,14 +747,6 @@
 
 .scr-wanted-hint {
   color: var(--accent);
-}
-
-/* over the sheet's bottom edge, under «Reward» */
-.scr-wanted-footer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
 }
 
 /* leaderboard */

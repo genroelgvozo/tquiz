@@ -66,7 +66,7 @@ export function WantedBody({
           </motion.div>
         </AnimatePresence>
       </div>
-      <div className="scr-q-footer scr-wanted-footer">{footer}</div>
+      <div className="scr-q-footer">{footer}</div>
     </>
   );
 }
