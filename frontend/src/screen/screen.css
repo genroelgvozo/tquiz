@@ -488,6 +488,16 @@
   flex: 1 1 0;
 }
 
+/* the negative margin takes back the column's gap: folded, the spacer leaves the text at the very top */
+.scr-q-spacer.top {
+  margin-bottom: -2.5vh;
+  transition: flex-grow 0.35s ease-out;
+}
+
+.scr-q-spacer.top.folded {
+  flex-grow: 0;
+}
+
 /* the answer line and the footer */
 .scr-q-below {
   display: flex;

@@ -70,13 +70,12 @@ export function QuestionBody({
   const textCentred = !picture && !hasOptions;
   return (
     <>
-      {textCentred && <div className="scr-q-spacer" />}
-      {/* glides to its new place when a picture (of the answer or a hint) or a hint text takes the room */}
+      {/* always there: it folds when a picture (of the answer or a hint) comes, so the text glides up. Not Motion's
+          `layout`: in the review it measured the next question wrong and flew it in from below. */}
+      <div className={`scr-q-spacer top${textCentred ? "" : " folded"}`} />
       <motion.div
         className="scr-q-text"
         style={{ fontSize: `${questionTextSize(q.text ?? "", !textCentred)}em` }}
-        layout="position"
-        layoutDependency={`${textCentred}|${q.hint ?? ""}`}
         variants={variants.textStep}
         initial={false}
         animate={dimText ? "dim" : "normal"}
