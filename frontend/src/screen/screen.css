@@ -461,6 +461,7 @@
 }
 
 .scr-q-body {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -683,6 +684,61 @@
   border-radius: 0.4em;
   font-weight: 700;
   font-size: 1.4em;
+}
+
+/* «Wanted» sheet: as high as the question's body; its font follows its height, so the text fits it on any screen */
+.scr-wanted {
+  position: relative;
+  align-self: center;
+  height: 82.5vh;
+  aspect-ratio: 990 / 1285;
+  font-size: 2.8vh;
+  /* the ink of the sheet, whatever the theme; the marks and the caret take it from --accent */
+  --accent: #9c1c10;
+  color: #2b130a;
+}
+
+.scr-wanted-sheet {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.3em;
+  box-shadow: 0 0.4em 1.6em rgb(0 0 0 / 55%);
+}
+
+/* the empty middle, between «Dead or alive» and «Reward» */
+.scr-wanted-room {
+  position: absolute;
+  inset: 34% 9% 21.5% 9%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6em;
+}
+
+.scr-wanted-text {
+  align-self: center;
+  text-align: center;
+  font-weight: 700;
+  line-height: 1.25;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scr-wanted-text.left {
+  text-align: left;
+}
+
+.scr-wanted-hint {
+  color: var(--accent);
+}
+
+/* over the sheet's bottom edge, under «Reward» */
+.scr-wanted-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
 }
 
 /* leaderboard */

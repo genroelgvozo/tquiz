@@ -254,13 +254,23 @@ export default function QuestionForm({
           ? "Необязательно, правильным считается отмеченный вариант. Если заполнить, экран покажет этот текст как ответ"
           : undefined,
       )}
+      {isJeopardy && (
+        <Checkbox
+          label="На плакате «Wanted»"
+          description="Вопрос встанет на лист розыска поверх фона, а ответ потом появится на его месте. Лучше короткий текст, до 150 символов"
+          checked={question.wanted}
+          onChange={(e) => patch({ wanted: e.currentTarget.checked })}
+        />
+      )}
       <Checkbox
         label="Показать ответ вместо вопроса"
         description={
           "Ответ встанет на место текста вопроса, без строки «Ответ». Например, тот же текст с заполненным пропуском" +
           (!isJeopardy && options.length === 0 ? ". Само пропущенное слово впиши в «Тоже засчитывать»" : "")
         }
-        checked={question.answer_in_place}
+        // the sheet always does it
+        disabled={isJeopardy && question.wanted}
+        checked={question.answer_in_place || (isJeopardy && question.wanted)}
         onChange={(e) => patch({ answer_in_place: e.currentTarget.checked })}
       />
       {!isJeopardy && options.length === 0 && (

@@ -81,6 +81,8 @@ class ScreenQuestion(BaseModel):
     answer: str | None
     # the answer is shown and takes the place of the text
     answer_in_place: bool = False
+    # jeopardy: the question, then the answer, stands on the «Wanted» sheet
+    wanted: bool = False
     # option index to highlight after the answer is shown (named so that `correct_option` never appears)
     highlight_option: int | None = None
     # the reference for the bonus of a free-input question, with the answer and only then
@@ -354,6 +356,7 @@ def _screen_jeopardy(game: Game, rnd: RoundData) -> ScreenJeopardy:
             options=[],
             answer=current.answer if j.phase == "answer" else None,
             answer_in_place=j.phase == "answer" and _in_place(current),
+            wanted=current.wanted,
             highlight_option=None,
             hint=(current.hint_at(j.stage).strip() or None) if j.phase != "secret" else None,
         )
@@ -405,7 +408,7 @@ def _screen_free(game: Game, rnd: RoundData) -> ScreenFree:
 
 def _in_place(question: QuestionData) -> bool:
     """Only a written answer replaces the text: a correct option alone says nothing without the question."""
-    return question.answer_in_place and bool(question.answer.strip())
+    return (question.answer_in_place or question.wanted) and bool(question.answer.strip())
 
 
 def _revealed_answer(question: QuestionData) -> str:

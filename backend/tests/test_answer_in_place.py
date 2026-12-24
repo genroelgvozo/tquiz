@@ -33,6 +33,17 @@ def test_jeopardy_answer_in_place():
     assert shown(g) == ("Ответ 1", True)
 
 
+def test_the_wanted_sheet_takes_the_answer_in_place_of_the_question():
+    g, _, a, _ = jeopardy_game(q(1, wanted=True), q(2))
+    g.apply_admin(OpenCell(question_id=1))
+    assert screen_view(g, "u").jeopardy.question.wanted is True
+    assert shown(g) == (None, False)
+    assert "Ответ 1" not in screen_view(g, "u").model_dump_json()
+    g.apply_admin(Reveal())
+    assert shown(g) == ("Ответ 1", True)
+    assert "wanted" not in team_view(g, a).model_dump_json()
+
+
 def test_a_correct_option_alone_never_replaces_the_question():
     g, *_ = free_game(q(1, answer="", options=["Да", "Нет"], correct_option=0, answer_in_place=True))
     g.apply_admin(StartReview())
@@ -50,7 +61,7 @@ def test_marks_do_not_matter_when_comparing_answers():
     assert normalize_answer("2 ** 3") == "2 3"
 
 
-@pytest.mark.parametrize("field", ["answer_in_place", "text_left"])
+@pytest.mark.parametrize("field", ["answer_in_place", "text_left", "wanted"])
 def test_flags_are_saved_and_copied(admin_client, field):
     c = admin_client
     qid = c.post("/api/quizzes", json={"title": "Q"}).json()["quiz"]["id"]

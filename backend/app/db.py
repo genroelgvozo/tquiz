@@ -53,6 +53,7 @@ def _add_missing_columns(engine: Engine) -> None:
             ("alt_answers", "VARCHAR NOT NULL DEFAULT ''"),
             ("answer_in_place", "BOOLEAN NOT NULL DEFAULT 0"),
             ("text_left", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("wanted", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
     }
     with engine.begin() as conn:

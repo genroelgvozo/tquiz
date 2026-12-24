@@ -37,6 +37,8 @@ export interface QuestionData {
   answer_media: MediaRef | null;
   /** The screen shows the answer instead of the text, not under it. */
   answer_in_place: boolean;
+  /** «Своя игра»: the question, then the answer, stands on the «Wanted» sheet. */
+  wanted: boolean;
   value: number;
   is_secret: boolean;
   nominal: number;
@@ -234,6 +236,8 @@ export interface ScreenQuestion {
   answer: string | null;
   /** The answer is shown and takes the place of the text. */
   answer_in_place: boolean;
+  /** «Своя игра»: the question, then the answer, stands on the «Wanted» sheet. */
+  wanted: boolean;
   highlight_option: number | null;
   bonus_answer: string | null;
   /** The text of the open hint of a «Своя игра» question; never one that has not opened yet. */

@@ -85,6 +85,7 @@ class QuestionUpdate(BaseModel):
     answer_media_kind: Literal["image", "audio"] | None = None
     answer_in_place: bool | None = None
     text_left: bool | None = None
+    wanted: bool | None = None
     value: int | None = None
     is_secret: bool | None = None
     nominal: int | None = Field(default=None, ge=0)
@@ -477,7 +478,7 @@ def update_question(question_id: int, body: QuestionUpdate, request: Request, se
     _ensure_unlocked(request, rnd.quiz_id)
     changes = body.model_dump(exclude_unset=True)
     for key, value in changes.items():
-        if key in ("text", "answer", "answer_in_place", "text_left", "value", "is_secret", "nominal", "bonus", "bonus_answer", "alt_answers", "stages") and value is None:
+        if key in ("text", "answer", "answer_in_place", "text_left", "wanted", "value", "is_secret", "nominal", "bonus", "bonus_answer", "alt_answers", "stages") and value is None:
             continue
         if key == "options":
             value = [o.strip() for o in (value or [])]

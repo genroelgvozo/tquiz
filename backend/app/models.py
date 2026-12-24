@@ -66,6 +66,7 @@ class Question(SQLModel, table=True):
     answer_media_kind: str | None = None
     answer_in_place: bool = False  # the screen shows the answer instead of the question's text, not under it
     # jeopardy
+    wanted: bool = False  # the screen shows the question, then the answer, on the «Wanted» sheet
     value: int = 0
     is_secret: bool = False
     # hints 1–2 of a plain question: {"media_filename", "media_kind", "text", "value"}; the question itself is not a hint

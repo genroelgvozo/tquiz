@@ -1,13 +1,15 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { pieces, plainText } from "../../lib/markup";
 import type { ScreenQuestion, TypingView } from "../../lib/types";
 import { partDelays, variants } from "../motion";
 import { answerSize, optionsSize, questionTextSize } from "../questionSize";
 import type { Entrance } from "../scene";
+import { FadeInImage } from "./FadeInImage";
 import { Marked } from "./Marked";
 import { SceneHeader } from "./SceneHeader";
 import { TypedText } from "./TypedText";
+import { WantedBody } from "./WantedBody";
 
 /** Options as «A …», «B …»; once the answer is shown the right one stands out on the accent, the rest fade. */
 function Options({ options, highlight, underPicture }: { options: string[]; highlight: number | null; underPicture: boolean }) {
@@ -23,26 +25,6 @@ function Options({ options, highlight, underPicture }: { options: string[]; high
         </li>
       ))}
     </ol>
-  );
-}
-
-/** A picture that fades in once loaded, so a slow file never pops in half drawn; one already loaded is there at once. */
-function FadeInImage({ src }: { src: string }) {
-  const [shown, setShown] = useState<"waiting" | "at-once" | "fade-in">("waiting");
-  // a picture from the cache is complete before React sees its load event
-  const ref = useCallback((img: HTMLImageElement | null) => {
-    if (img?.complete && img.naturalWidth > 0) setShown("at-once");
-  }, []);
-  return (
-    <motion.img
-      ref={ref}
-      src={src}
-      alt=""
-      onLoad={() => setShown((s) => (s === "waiting" ? "fade-in" : s))}
-      initial={false}
-      animate={{ opacity: shown === "waiting" ? 0 : 1 }}
-      transition={{ duration: shown === "fade-in" ? 0.3 : 0 }}
-    />
   );
 }
 
@@ -188,7 +170,11 @@ export default function QuestionView({
         <SceneHeader main={head.main} tail={head.tail} layoutId={head.layoutId} tailDelay={delays.tail} />
       </motion.div>
       <motion.div className="scr-q-body" variants={variants.part} custom={delays.body}>
-        <QuestionBody q={q} footer={footer} typing={typing} now={now} dimText={dimText} />
+        {q.wanted ? (
+          <WantedBody q={q} footer={footer} typing={typing} now={now} />
+        ) : (
+          <QuestionBody q={q} footer={footer} typing={typing} now={now} dimText={dimText} />
+        )}
       </motion.div>
     </div>
   );

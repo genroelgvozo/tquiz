@@ -48,6 +48,7 @@ class QuestionData(BaseModel):
     # replaces the media of the question (or of its hint stage) on the screen once the answer is shown
     answer_media: MediaRef | None = None
     answer_in_place: bool = False  # the screen shows the answer instead of the question's text
+    wanted: bool = False  # jeopardy: the text and the answer stand on the «Wanted» sheet
     value: int = 0
     is_secret: bool = False
     nominal: int = 1
@@ -157,6 +158,7 @@ def _question_data(q: Question) -> QuestionData:
         media=media,
         answer_media=answer_media,
         answer_in_place=q.answer_in_place,
+        wanted=q.wanted,
         value=q.value,
         is_secret=q.is_secret,
         nominal=q.nominal,

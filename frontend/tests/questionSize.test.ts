@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerSize, optionsSize, questionTextSize } from "../src/screen/questionSize.ts";
+import { answerSize, optionsSize, questionTextSize, wantedTextSize } from "../src/screen/questionSize.ts";
 
 const lines = (n: number) => Array(n).fill("Мороз и солнце; день чудесный!").join("\n");
 
@@ -35,4 +35,12 @@ test("options: a long word is set smaller instead of breaking", () => {
   assert.equal(optionsSize(["Человеконенавистничество", "Да"], false), 1.2); // 24 letters
   assert.equal(optionsSize(["Санкт-Петербургский", "Да"], false), 2); // breaks at the hyphen
   assert.equal(optionsSize(["Александр\u00a0Сергеевич", "Да"], false), 1.7); // held together, 19 letters
+});
+
+test("the text on the «Wanted» sheet shrinks with its length, its longest word and a picture", () => {
+  assert.equal(wantedTextSize("Гринч", false), 3.4);
+  assert.equal(wantedTextSize("достопримечательность", false), 1.5);
+  const long = "слово ".repeat(25).trim();
+  assert.ok(wantedTextSize(long, false) < 2.2);
+  assert.ok(wantedTextSize(long, true) < wantedTextSize(long, false));
 });
