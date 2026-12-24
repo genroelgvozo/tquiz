@@ -736,13 +736,11 @@
   font-size: 0.7em;
 }
 
-/* sound and fullscreen icons: faint until hovered */
+/* the fullscreen icon: faint until hovered */
 .scr-controls {
   position: absolute;
   right: 1vw;
   top: 1vh;
-  display: flex;
-  gap: 0.3em;
 }
 
 .scr-icon {

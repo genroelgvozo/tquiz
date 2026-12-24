@@ -10,12 +10,12 @@ import { DEFAULT_THEME, themeVars } from "../lib/theme";
 import { useSocket } from "../lib/socket";
 import type { ScreenView, ServerMessage } from "../lib/types";
 import { Backdrop } from "./Backdrop";
+import { FullscreenButton } from "./FullscreenButton";
 import { variants } from "./motion";
 import { stageScene, type Scene } from "./scene";
 import { SceneStage } from "./SceneStage";
 import "@fontsource/unbounded/800.css";
 import "./screen.css";
-import { SoundControls } from "./SoundControls";
 import { useBackgroundMusic } from "./useBackgroundMusic";
 import type { SceneSequence } from "./useSceneSequence";
 import { useBuzzBeep, useScreenAudio } from "./useScreenAudio";
@@ -182,7 +182,7 @@ export default function ScreenApp() {
   const [view, setView] = useState<ScreenView | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const soundOn = useRef(false); // `unlocked` without waiting for a render
-  const unlocking = useRef(false); // an unlock is in progress (the icon's click also reaches the window listener)
+  const unlocking = useRef(false); // an unlock is in progress
   const [beepCtx, setBeepCtx] = useState<AudioContext | null>(null);
   // The first snapshot after loading or reconnecting remounts the stage, so it is drawn at once, without animation.
   const [stageEpoch, setStageEpoch] = useState(0);
@@ -305,7 +305,7 @@ export default function ScreenApp() {
         </div>
       )}
       {status !== "open" && <div className="scr-offline">нет связи…</div>}
-      <SoundControls soundOn={unlocked} onSound={enableSound} />
+      <FullscreenButton />
     </div>
   );
 }
