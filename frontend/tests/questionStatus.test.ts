@@ -4,7 +4,7 @@ import type { QuestionData, RoundData } from "../src/lib/types.ts";
 import { incompleteCount, missingParts } from "../src/admin/questionStatus.ts";
 
 const AUDIO = { filename: "a.mp3", kind: "audio" as const, url: "/media/a.mp3" };
-const q = (over: Partial<QuestionData> = {}) => ({ text: "Q", answer: "A", media: null, options: [], correct_option: null, bonus: 0, bonus_answer: "", is_secret: false, stages: [], ...over });
+const q = (over: Partial<QuestionData> = {}) => ({ text: "Q", answer: "A", media: null, answer_media: null, options: [], correct_option: null, bonus: 0, bonus_answer: "", is_secret: false, stages: [], ...over });
 
 test("filled question is complete", () => {
   assert.deepEqual(missingParts(q()), []);
@@ -20,6 +20,11 @@ test("media without text is fine", () => {
 
 test("empty answer", () => {
   assert.deepEqual(missingParts(q({ answer: " " })), ["нет ответа"]);
+});
+
+test("the answer's media stands for a written answer, not for the right option", () => {
+  assert.deepEqual(missingParts(q({ answer: "", answer_media: AUDIO })), []);
+  assert.deepEqual(missingParts(q({ options: ["x", "y"], answer: "", answer_media: AUDIO })), ["не отмечен верный вариант"]);
 });
 
 test("options without correct one", () => {

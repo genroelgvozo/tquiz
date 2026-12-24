@@ -3,13 +3,13 @@ import type { QuestionData, RoundData } from "../lib/types";
 
 /** Reasons the question is not filled in yet; empty when it is ready to play. */
 export function missingParts(
-  q: Pick<QuestionData, "text" | "answer" | "media" | "options" | "correct_option" | "bonus" | "bonus_answer" | "is_secret" | "stages">,
+  q: Pick<QuestionData, "text" | "answer" | "answer_media" | "media" | "options" | "correct_option" | "bonus" | "bonus_answer" | "is_secret" | "stages">,
 ): string[] {
   const reasons: string[] = [];
   if (!q.text.trim() && !q.media) reasons.push("нет текста");
   if (q.options.length > 0) {
     if (q.correct_option === null) reasons.push("не отмечен верный вариант");
-  } else if (!q.answer.trim()) reasons.push("нет ответа");
+  } else if (!q.answer.trim() && !q.answer_media) reasons.push("нет ответа");
   if (q.bonus > 0 && !q.bonus_answer.trim()) reasons.push("нет доп. ответа");
   if (!q.is_secret) {
     // a hint shows its media, its text or both: without either it is empty

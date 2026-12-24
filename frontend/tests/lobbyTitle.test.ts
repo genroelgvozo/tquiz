@@ -20,9 +20,9 @@ test("lobby title scale by length", () => {
 });
 
 test("lobby title scale keeps the longest word on one line", () => {
-  assert.equal(lobbyTitleScale("Шахматы"), 0.85); // 6 letters fit a line at scale 1, wide letters included
-  assert.equal(lobbyTitleScale("Викторина"), 0.66);
-  assert.equal(lobbyTitleScale("Интеллектуальный квиз"), 0.4); // min(0.8 by length, 6 / 16), not below 0.4
-  assert.equal(lobbyTitleScale("Новогодний квиз для отдела продаж"), 0.6); // min(0.66 by length, 6 / 10)
+  assert.equal(lobbyTitleScale("Шахматы"), 1); // 9 letters fit a line at scale 1, wide letters included
+  assert.equal(lobbyTitleScale("Викторины?"), 0.9);
+  assert.equal(lobbyTitleScale("Интеллектуальный квиз"), 0.56); // min(0.8 by length, 9 / 16)
+  assert.equal(lobbyTitleScale("Новогодний квиз для отдела продаж"), 0.66); // min(0.66 by length, 9 / 10)
   assert.equal(lobbyTitleScale("Новогоднийсуперквизотделапродаж2026"), 0.4); // never below 0.4, the word breaks
 });

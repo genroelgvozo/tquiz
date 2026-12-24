@@ -423,3 +423,9 @@ def test_undecided_text_bonus_gives_no_points():
     g.apply_admin(Mark(question_id=1, team_id=a, correct=True, text="Пушкин 1837"))
     assert g.state.free.bonus_marks["1"][a] is None
     assert freeinput.round_points(g)[a] == 2
+
+
+def test_premark_without_written_answer_is_left_to_the_host():
+    # the answer is only media: an answer of nothing but signs must not match the empty reference
+    question = q(1, answer="", alt_answers="")
+    assert freeinput.premark(question, freeinput.Answer(text="???")) is None

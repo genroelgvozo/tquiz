@@ -62,8 +62,8 @@ class QuestionData(BaseModel):
     stages: list[StageData] = []
 
     def accepted_answers(self) -> list[str]:
-        """The answer and its alternatives: what auto-scoring takes as right."""
-        return [self.answer, *(line for line in self.alt_answers.splitlines() if line.strip())]
+        """The answer and its alternatives: what auto-scoring takes as right. None of them when only media answers."""
+        return [line for line in (self.answer, *self.alt_answers.splitlines()) if line.strip()]
 
     # Stage 0 is the question itself; a secret never has stages.
     def stage_count(self) -> int:

@@ -1,6 +1,6 @@
-// About this many letters of the lobby title (Unbounded) fit one line of the left column at scale 1, on any screen
+// About this many letters of the lobby title (Nunito, the heaviest) fit one line of the left column at scale 1, on any screen
 // up to 16:9: the font and the column both follow the screen's width. Wide letters (Ш, Ж, М) included.
-const LETTERS_PER_LINE = 6;
+const LETTERS_PER_LINE = 9;
 const MIN_SCALE = 0.4;
 
 // [longest title, scale]: a longer title gets more lines, so a smaller font keeps it and 8 teams' plates on the screen

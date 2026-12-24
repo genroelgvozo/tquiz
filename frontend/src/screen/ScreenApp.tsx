@@ -15,7 +15,6 @@ import { variants } from "./motion";
 import { stageScene, type Scene } from "./scene";
 import { SceneStage } from "./SceneStage";
 import "@fontsource-variable/nunito";
-import "@fontsource/unbounded/800.css";
 import "./screen.css";
 import { useBackgroundMusic } from "./useBackgroundMusic";
 import type { SceneSequence } from "./useSceneSequence";

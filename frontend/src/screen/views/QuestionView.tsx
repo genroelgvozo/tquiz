@@ -71,6 +71,8 @@ export function QuestionBody({
   const hasOptions = q.options.length > 0;
   const textCentred = !picture && !hasOptions;
   const inPlace = q.answer_in_place && q.answer !== null;
+  // an answer given only as media has no text: no empty «Ответ:» line
+  const answerText = !inPlace && q.answer?.trim() ? q.answer : null;
   const text = (inPlace ? q.answer : q.text) ?? "";
   return (
     <>
@@ -124,21 +126,21 @@ export function QuestionBody({
       <div className={`scr-q-below${picture ? "" : " half"}`}>
         {/* its own presence: an answer already there when the scene is drawn shows at once, a new one pops up */}
         <AnimatePresence initial={false}>
-          {q.answer !== null && !(inPlace && q.bonus_answer === null) && (
+          {(answerText !== null || q.bonus_answer !== null) && (
             <motion.div
               key="answer"
               className="scr-answer"
-              style={{ fontSize: `${answerSize(plainText(q.answer), hasOptions)}em` }}
+              style={{ fontSize: `${answerSize(plainText(answerText ?? ""), hasOptions)}em` }}
               variants={variants.pop}
               initial="hidden"
               animate="visible"
               exit="exit"
             >
-              {!inPlace && (
+              {answerText !== null && (
                 <>
                   Ответ:{" "}
                   <span className="scr-accent">
-                    <Marked list={pieces(q.answer)} />
+                    <Marked list={pieces(answerText)} />
                   </span>
                 </>
               )}

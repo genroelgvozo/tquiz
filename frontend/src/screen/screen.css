@@ -182,8 +182,7 @@
 }
 
 .scr-lobby-title {
-  font-family: "Unbounded", var(--font);
-  font-weight: 800;
+  font-weight: 900;
   font-size: calc(4.6em * var(--k, 1));
   line-height: 1.05;
   letter-spacing: -0.01em;

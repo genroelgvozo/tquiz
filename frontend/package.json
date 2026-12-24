@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@fontsource-variable/nunito": "5.3.1",
-    "@fontsource/unbounded": "5.3.0",
     "@hello-pangea/dnd": "18.0.1",
     "@mantine/core": "8.3.18",
     "@mantine/hooks": "8.3.18",
