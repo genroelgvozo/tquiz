@@ -2,8 +2,8 @@
 // the numbers below hold on any 16:9 screen; a longer text is set smaller, so the answer and the timer stay in view.
 
 const TEXT_SIZES = [2, 1.7, 1.45, 1.2];
-const OPTION_SIZES = [2.4, 2, 1.7, 1.45, 1.2];
-const OPTION_SIZES_BY_PICTURE = [1.5, 1.2];
+const OPTION_SIZES = [2, 1.7, 1.45, 1.2, 1];
+const OPTION_SIZES_BY_PICTURE = [1.5, 1.2, 1];
 
 // letters in one line at 1em: the question's column and one of the two columns of options
 const TEXT_LETTERS = 100;
@@ -18,6 +18,12 @@ const OPTIONS_ROOM_BY_PICTURE = 7;
 const lineCount = (text: string, letters: number) =>
   text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / letters)), 0);
 
+/** How many letters of one word fit a card at this size, wide letters included; the letter A–D and the padding grow too. */
+const wordLetters = (size: number) => 46 / size - 5.5;
+
+/** The longest part that cannot break: a non-breaking space holds the words together, a hyphen lets them go. */
+const longestWord = (options: string[]) => Math.max(0, ...options.flatMap((o) => o.split(/[ \t\n-]+/)).map((w) => w.length));
+
 /** The largest size that fits, or the smallest one when none does. */
 const largest = (sizes: number[], fits: (size: number) => boolean) => sizes.find(fits) ?? sizes[sizes.length - 1];
 
@@ -27,13 +33,14 @@ export function questionTextSize(text: string, shared: boolean): number {
   return largest(TEXT_SIZES, (size) => lineCount(text, TEXT_LETTERS / size) * size * 1.3 <= room);
 }
 
-/** One size for all the options, by the longest one: they stand in two columns of cards of the same height. */
+/** One size for all the options, by the longest one and the longest word (it must not break in the middle): they stand in two columns of cards of the same height. */
 export function optionsSize(options: string[], underPicture: boolean): number {
   const rows = Math.ceil(options.length / 2);
   const room = underPicture ? OPTIONS_ROOM_BY_PICTURE : OPTIONS_ROOM;
+  const word = longestWord(options);
   return largest(underPicture ? OPTION_SIZES_BY_PICTURE : OPTION_SIZES, (size) => {
     const lines = Math.max(1, ...options.map((o) => lineCount(o, OPTION_LETTERS / size)));
-    return rows * (lines * 1.25 + 1) * size <= room; // 1: the card's padding and the gap
+    return rows * (lines * 1.25 + 1) * size <= room && word <= wordLetters(size); // 1: the card's padding and the gap
   });
 }
 

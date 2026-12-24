@@ -18,8 +18,8 @@ test("question text above a picture or options gets less room", () => {
 });
 
 test("options: short ones are the largest, the longest one sets the size for all", () => {
-  assert.equal(optionsSize(["Сидней", "Мельбурн", "Канберра", "Перт"], false), 2.4);
-  assert.equal(optionsSize(["а".repeat(67), "Нет", "Да"], false), 1.45);
+  assert.equal(optionsSize(["Сидней", "Мельбурн", "Канберра", "Перт"], false), 2);
+  assert.equal(optionsSize(["Город построен специально как столица между двумя крупными городами", "Нет", "Да"], false), 1.45);
   assert.equal(optionsSize(["Первый", "Второй", "Третий", "Четвертый"], true), 1.5);
 });
 
@@ -27,4 +27,11 @@ test("answer line: a long one under options is set smaller", () => {
   assert.equal(answerSize("Канберра", true), 2);
   assert.equal(answerSize("а".repeat(67), true), 1.2);
   assert.equal(answerSize("а".repeat(67), false), 2);
+});
+
+test("options: a long word is set smaller instead of breaking", () => {
+  assert.equal(optionsSize(["Электростанция", "Да"], false), 2); // 14 letters
+  assert.equal(optionsSize(["Достопримечательность", "Да"], false), 1.7); // 21 letters
+  assert.equal(optionsSize(["Санкт-Петербургский", "Да"], false), 2); // breaks at the hyphen
+  assert.equal(optionsSize(["Александр\u00a0Сергеевич", "Да"], false), 1.7); // held together, 19 letters
 });
