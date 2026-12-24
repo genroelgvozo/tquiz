@@ -158,7 +158,7 @@ def _open(game: "Game", index: int) -> None:
         free.opened.append(question.id)
         if auto_timer(rnd, question):
             _run_timer(game, free.timer)
-    game.audio_for(question.media_on_screen(0, shown))
+    game.audio_for(question.sound_on_screen(0, shown))
     game.new_music_context()
 
 
@@ -272,6 +272,12 @@ def _review_goto(game: "Game", cmd: ReviewGoto) -> None:
         game.set_audio("stop")  # the answer's media leaves the screen and its sound goes with it
 
 
+def _play_answer(game: "Game", question: QuestionData) -> None:
+    """The answer's own audio starts by itself; under its picture the question's sound goes on."""
+    if question.answer_media is not None and question.answer_media.kind == "audio":
+        game.audio_for(question.answer_media)
+
+
 def _review_show_answer(game: "Game", cmd: ReviewShowAnswer) -> None:
     free = _free(game)
     if free.phase != "review":
@@ -280,8 +286,7 @@ def _review_show_answer(game: "Game", cmd: ReviewShowAnswer) -> None:
     question = review_question(game)
     if question.id not in free.revealed:
         free.revealed.append(question.id)
-    if question.answer_media is not None:
-        game.audio_for(question.answer_media)
+    _play_answer(game, question)
 
 
 def _show_answer(game: "Game", cmd: ShowAnswer) -> None:
@@ -296,8 +301,7 @@ def _show_answer(game: "Game", cmd: ShowAnswer) -> None:
     if question.id in free.revealed:
         raise GameError("Ответ уже показан")
     free.revealed.append(question.id)
-    if question.answer_media is not None:
-        game.audio_for(question.answer_media)
+    _play_answer(game, question)
 
 
 def _mark(game: "Game", cmd: Mark) -> None:

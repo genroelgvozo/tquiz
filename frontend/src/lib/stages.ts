@@ -34,6 +34,15 @@ export function mediaOnScreen(
   return answerShown && q.answer_media ? q.answer_media : stageMedia(q, stage);
 }
 
+/** Whether the hall screen's player has a track: the answer's own, or the stage's, also under the answer's picture. */
+export function hasSoundOnScreen(
+  q: Pick<QuestionData, "media" | "stages" | "answer_media">,
+  stage: number,
+  answerShown: boolean,
+): boolean {
+  return mediaOnScreen(q, stage, answerShown)?.kind === "audio" || stageMedia(q, stage)?.kind === "audio";
+}
+
 /** The price a new hint starts with: half of the last stage, rounded down. */
 export function nextStageValue(q: Pick<QuestionData, "value" | "stages">): number {
   const last = q.stages.length > 0 ? q.stages[q.stages.length - 1].value : q.value;

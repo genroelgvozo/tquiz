@@ -77,6 +77,8 @@ class ScreenQuestion(BaseModel):
     text: str | None
     text_left: bool = False
     media: MediaRef | None
+    # the track the audio commands are about; the question's own one goes on under the answer's picture
+    sound: MediaRef | None = None
     options: list[str]
     answer: str | None
     # the answer is shown and takes the place of the text
@@ -353,6 +355,7 @@ def _screen_jeopardy(game: Game, rnd: RoundData) -> ScreenJeopardy:
             text=None if j.phase == "secret" else current.text,
             text_left=current.text_left,
             media=None if j.phase == "secret" else current.media_on_screen(j.stage, j.phase == "answer"),
+            sound=None if j.phase == "secret" else current.sound_on_screen(j.stage, j.phase == "answer"),
             options=[],
             answer=current.answer if j.phase == "answer" else None,
             answer_in_place=j.phase == "answer" and _in_place(current),
@@ -396,6 +399,7 @@ def _screen_free(game: Game, rnd: RoundData) -> ScreenFree:
             text=current.text,
             text_left=current.text_left,
             media=current.media_on_screen(0, show_answer),
+            sound=current.sound_on_screen(0, show_answer),
             options=list(current.options),
             answer=_revealed_answer(current) if show_answer else None,
             answer_in_place=show_answer and _in_place(current),

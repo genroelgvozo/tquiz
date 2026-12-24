@@ -230,6 +230,8 @@ export interface ScreenQuestion {
   title: string;
   text: string | null;
   media: MediaRef | null;
+  /** The track the audio commands are about; the question's own one goes on under the answer's picture. */
+  sound: MediaRef | null;
   options: string[];
   /** The lines start at one left edge (a poem); the block itself stays centred. */
   text_left: boolean;

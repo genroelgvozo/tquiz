@@ -19,8 +19,7 @@ export function unlockPlayer(p: HTMLAudioElement): Promise<boolean> {
 }
 
 function currentAudioUrl(view: ScreenView | null): string | null {
-  const media = view?.jeopardy?.question?.media ?? view?.free?.question?.media ?? null;
-  return media && media.kind === "audio" ? media.url : null;
+  return (view?.jeopardy?.question?.sound ?? view?.free?.question?.sound)?.url ?? null;
 }
 
 /**

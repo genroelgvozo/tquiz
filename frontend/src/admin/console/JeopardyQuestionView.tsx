@@ -2,7 +2,7 @@ import { Alert, Box, Stack, Text } from "@mantine/core";
 import type { ReactNode } from "react";
 import { BuzzBar } from "../../components/BuzzBar";
 import { useServerClock, useTicker } from "../../lib/clock";
-import { mediaOnScreen, stageLabel, stageText } from "../../lib/stages";
+import { hasSoundOnScreen, mediaOnScreen, stageLabel, stageText } from "../../lib/stages";
 import { typedChars } from "../../lib/typing";
 import type { QuestionData, TypingView } from "../../lib/types";
 import { AudioControls, MediaPreview, PrintingQuestionBox, QuestionBox } from "./common";
@@ -37,6 +37,7 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
   const answer = current.answer || "—";
   // the same media as on the screen: the answer's own one replaces the question's once the answer is shown
   const media = mediaOnScreen(current, j.stage, j.phase === "answer");
+  const hasSound = hasSoundOnScreen(current, j.stage, j.phase === "answer");
   // the open hint's text, as the screen shows it
   const hint = stageText(current, j.stage).trim();
   const firstAt = j.buzzes[0]?.at ?? 0;
@@ -102,7 +103,7 @@ export default function JeopardyQuestionView({ view, send }: PanelProps) {
         </Text>
       )}
       <MediaPreview media={media} />
-      {media?.kind === "audio" && <AudioControls send={send} />}
+      {hasSound && <AudioControls send={send} />}
       {status && (
         <Alert color="yellow" variant="light">
           <Text fz="xl" fw={600}>

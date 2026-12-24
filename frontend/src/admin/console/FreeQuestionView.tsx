@@ -2,7 +2,7 @@ import { ActionIcon, Anchor, Box, Group, List, Stack, Text } from "@mantine/core
 import { useState } from "react";
 import { PhaseTimerBar } from "../../components/PhaseTimerBar";
 import { useServerClock } from "../../lib/clock";
-import { mediaOnScreen } from "../../lib/stages";
+import { hasSoundOnScreen, mediaOnScreen } from "../../lib/stages";
 import { runColumn } from "./actions";
 import AnswerCards from "./AnswerCards";
 import { uncheckedCount, withBonus } from "./check";
@@ -35,6 +35,7 @@ export default function FreeQuestionView({ view, send }: PanelProps) {
   const q = round.questions[free.index];
   // the same media as on the screen: with the answer shown, the answer's own one
   const media = mediaOnScreen(q, 0, round.answer_each && free.revealed.includes(q.id));
+  const hasSound = hasSoundOnScreen(q, 0, round.answer_each && free.revealed.includes(q.id));
 
   return (
     <Stack gap="md">
@@ -68,7 +69,7 @@ export default function FreeQuestionView({ view, send }: PanelProps) {
       </QuestionBox>
 
       <MediaPreview media={media} />
-      {media?.kind === "audio" && <AudioControls send={send} />}
+      {hasSound && <AudioControls send={send} />}
 
       {/* the timer bar is shared with the hall screen; .light-timer recolours it for the light admin */}
       <Box className="light-timer">

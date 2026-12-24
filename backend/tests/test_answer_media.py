@@ -1,5 +1,7 @@
 """The answer's own media: it replaces the question's media on the screen once the answer is shown."""
 
+import pytest
+
 from app.game.commands import *  # noqa: F403
 from app.game.views import admin_view, screen_view, team_view
 from app.quizdata import StageData, media_ref
@@ -34,6 +36,11 @@ def screen_media(g):
     s = screen_view(g, "u")
     question = (s.jeopardy or s.free).question
     return question.media if question else None
+
+
+def screen_sound(g):
+    s = screen_view(g, "u")
+    return (s.jeopardy or s.free).question.sound
 
 
 # ---------- jeopardy ----------
@@ -88,7 +95,7 @@ def test_jeopardy_without_answer_media_keeps_question_media_and_sound():
     assert (g.state.audio.action, g.state.audio.seq) == ("play", seq)
 
 
-def test_jeopardy_answer_audio_starts_and_answer_image_stops_question_sound():
+def test_jeopardy_answer_audio_starts_and_question_sound_goes_on_under_answer_image():
     g, clock, a, _ = jeopardy_game(q(1, media=Q_IMG, answer_media=ANS_AUDIO), q(2, media=Q_AUDIO, answer_media=ANS_IMG))
     g.apply_admin(OpenCell(question_id=1))
     reveal(g, clock)
@@ -99,7 +106,24 @@ def test_jeopardy_answer_audio_starts_and_answer_image_stops_question_sound():
     g.apply_admin(OpenCell(question_id=2))
     reveal(g, clock)
     assert g.state.audio.action == "play"
+    seq = g.state.audio.seq
     g.apply_admin(Reveal())
+    assert screen_media(g) == ANS_IMG and screen_sound(g) == Q_AUDIO
+    assert (g.state.audio.action, g.state.audio.seq) == ("play", seq)
+
+
+@pytest.mark.parametrize("correct", [True, False])
+def test_jeopardy_track_paused_by_buzz_resumes_under_answer_image(correct):
+    g, clock, a, b = jeopardy_game(q(1, media=Q_AUDIO, answer_media=ANS_IMG))
+    g.apply_admin(OpenCell(question_id=1))
+    reveal(g, clock)
+    for team in (a,) if correct else (a, b):
+        g.apply_team(team, BuzzCmd())
+        assert g.state.audio.action == "pause"
+        g.apply_admin(Judge(correct=correct))
+    assert g.state.jeopardy.phase == "answer" and screen_media(g) == ANS_IMG
+    assert g.state.audio.action == "resume" and screen_sound(g) == Q_AUDIO
+    g.apply_admin(ToBoard())
     assert g.state.audio.action == "stop"
 
 
@@ -154,13 +178,23 @@ def test_review_shows_answer_media_and_goto_brings_question_back():
     g.apply_admin(StartReview())
     assert screen_media(g) == Q_AUDIO
     g.apply_admin(ReviewShowAnswer())
-    assert screen_media(g) == ANS_IMG and g.state.audio.action == "stop"
+    assert screen_media(g) == ANS_IMG and screen_sound(g) == Q_AUDIO
     g.apply_admin(ReviewGoto(index=1))
-    assert screen_media(g) == Q_AUDIO
+    assert screen_media(g) == Q_AUDIO and g.state.audio.action == "stop"
     g.apply_admin(ReviewShowAnswer())
     assert screen_media(g) == ANS_AUDIO and g.state.audio.action == "play"
     g.apply_admin(ReviewGoto(index=2))
     assert screen_media(g) is None and g.state.audio.action == "stop"
+
+
+def test_answer_each_track_goes_on_under_answer_image():
+    g, clock, a = free_game(q(1, media=Q_AUDIO, answer_media=ANS_IMG), answer_each=True)
+    g.apply_admin(TimerStart())
+    g.apply_admin(TimerFinish())
+    seq = g.state.audio.seq
+    g.apply_admin(ShowAnswer())
+    assert screen_media(g) == ANS_IMG and screen_sound(g) == Q_AUDIO
+    assert (g.state.audio.action, g.state.audio.seq) == ("play", seq)
 
 
 def test_review_without_answer_media_leaves_the_sound_alone():

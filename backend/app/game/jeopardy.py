@@ -61,12 +61,12 @@ def _stop_question(j: JeopardyState) -> None:
 
 
 def _show_answer(game: "Game", j: JeopardyState) -> None:
-    """The question is over and its answer is on the screen. The answer's own media replaces the question's,
-    so it takes over the sound too; without it the question's sound goes on, also from the pause a buzz has made."""
+    """The question is over and its answer is on the screen. The answer's own audio takes over the sound;
+    without it, also under the answer's picture, the question's sound goes on, also from the pause a buzz has made."""
     j.phase = "answer"
     _stop_question(j)
     answer_media = current_question(game).answer_media
-    if answer_media is not None:
+    if _has_audio(answer_media):
         game.audio_for(answer_media)
     else:
         _resume_after_buzz(game, j)

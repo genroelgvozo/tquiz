@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mediaOnScreen, nextStageValue, stageCount, stageLabel, stageMedia, stageText, stageValue } from "../src/lib/stages.ts";
+import { hasSoundOnScreen, mediaOnScreen, nextStageValue, stageCount, stageLabel, stageMedia, stageText, stageValue } from "../src/lib/stages.ts";
 
 const IMG = { filename: "a.png", kind: "image" as const, url: "/media/a.png" };
 const q = {
@@ -46,4 +46,13 @@ test("the answer's media replaces the stage's once the answer is shown", () => {
   assert.equal(mediaOnScreen({ ...q, answer_media: ANS }, 1, false), IMG);
   assert.equal(mediaOnScreen({ ...q, answer_media: ANS }, 1, true), ANS);
   assert.equal(mediaOnScreen({ ...q, answer_media: null }, 1, true), IMG);
+});
+
+test("the question's track stays under the answer's picture", () => {
+  const TRACK = { filename: "t.mp3", kind: "audio" as const, url: "/media/t.mp3" };
+  const song = { media: TRACK, stages: [], answer_media: IMG };
+  assert.equal(hasSoundOnScreen(song, 0, false), true);
+  assert.equal(hasSoundOnScreen(song, 0, true), true);
+  assert.equal(hasSoundOnScreen({ media: IMG, stages: [], answer_media: TRACK }, 0, false), false);
+  assert.equal(hasSoundOnScreen({ media: IMG, stages: [], answer_media: TRACK }, 0, true), true);
 });

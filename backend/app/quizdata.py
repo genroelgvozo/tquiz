@@ -90,6 +90,12 @@ class QuestionData(BaseModel):
             return self.answer_media
         return self.media_at(stage)
 
+    def sound_on_screen(self, stage: int, answer_shown: bool) -> MediaRef | None:
+        """The track of the screen's player: the answer's own, else the stage's, also under the answer's picture."""
+        shown = self.media_on_screen(stage, answer_shown)
+        under = self.media_at(stage)
+        return next((m for m in (shown, under) if m is not None and m.kind == "audio"), None)
+
 
 class CategoryData(BaseModel):
     id: int
