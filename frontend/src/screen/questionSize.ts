@@ -5,9 +5,9 @@ const TEXT_SIZES = [2, 1.7, 1.45, 1.2];
 const OPTION_SIZES = [2, 1.7, 1.45, 1.2, 1];
 const OPTION_SIZES_BY_PICTURE = [1.5, 1.2, 1];
 
-// letters in one line at 1em: the question's column and one of the two columns of options
-const TEXT_LETTERS = 100;
-const OPTION_LETTERS = 40;
+// letters in one line at 1em, measured with Nunito (another font needs its own numbers): the question's column and one of the two columns of options
+const TEXT_LETTERS = 94;
+const OPTION_LETTERS = 37;
 
 // room in height, em: alone on the screen; above a picture or options; the options; the options under a picture
 const TEXT_ROOM = 19;
@@ -19,7 +19,7 @@ const lineCount = (text: string, letters: number) =>
   text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / letters)), 0);
 
 /** How many letters of one word fit a card at this size, wide letters included; the letter A–D and the padding grow too. */
-const wordLetters = (size: number) => 46 / size - 5.5;
+const wordLetters = (size: number) => 41 / size - 4.7;
 
 /** The longest part that cannot break: a non-breaking space holds the words together, a hyphen lets them go. */
 const longestWord = (options: string[]) => Math.max(0, ...options.flatMap((o) => o.split(/[ \t\n-]+/)).map((w) => w.length));

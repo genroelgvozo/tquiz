@@ -31,7 +31,8 @@ test("answer line: a long one under options is set smaller", () => {
 
 test("options: a long word is set smaller instead of breaking", () => {
   assert.equal(optionsSize(["Электростанция", "Да"], false), 2); // 14 letters
-  assert.equal(optionsSize(["Достопримечательность", "Да"], false), 1.7); // 21 letters
+  assert.equal(optionsSize(["Достопримечательность", "Да"], false), 1.45); // 21 letters
+  assert.equal(optionsSize(["Человеконенавистничество", "Да"], false), 1.2); // 24 letters
   assert.equal(optionsSize(["Санкт-Петербургский", "Да"], false), 2); // breaks at the hyphen
   assert.equal(optionsSize(["Александр\u00a0Сергеевич", "Да"], false), 1.7); // held together, 19 letters
 });

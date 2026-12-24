@@ -14,6 +14,7 @@ import { FullscreenButton } from "./FullscreenButton";
 import { variants } from "./motion";
 import { stageScene, type Scene } from "./scene";
 import { SceneStage } from "./SceneStage";
+import "@fontsource-variable/nunito";
 import "@fontsource/unbounded/800.css";
 import "./screen.css";
 import { useBackgroundMusic } from "./useBackgroundMusic";
@@ -65,7 +66,7 @@ function sceneContent(seq: SceneSequence, view: ScreenView | null, now: () => nu
       case "winner":
         return <WinnerView standings={view.standings} />;
       case "board":
-        if (j) return <BoardView j={j} teams={view.teams} blinkId={blinkId} />;
+        if (j) return <BoardView j={j} title={view.round?.title ?? ""} teams={view.teams} blinkId={blinkId} />;
         break;
       case "secret":
         if (j?.question)

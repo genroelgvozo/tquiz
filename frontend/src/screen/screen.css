@@ -4,6 +4,9 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  /* the lively font of the hall screen only: phones and the console stay on the system one */
+  font-family: "Nunito Variable", var(--font);
+  font-weight: 500;
   font-size: clamp(14px, 1.6vw, 34px);
   padding: 4vh 4vw;
   /* the join QR in the bottom right corner (.scr-mini-qr): MINI_QR_PX in ScreenApp plus the .qr plate's padding */
@@ -17,7 +20,6 @@
   position: absolute;
   top: 2.5vh;
   left: 2vw;
-  transition: opacity 0.25s;
 }
 
 .scr-logo .logo {
@@ -300,37 +302,34 @@
 }
 
 /*
- * board: the grid over the whole screen, edge to edge, the score strip under it. Opaque: the background picture
- * doesn't show on the board, only the theme's colours (the picture comes back with the question).
+ * board: the round's title in the header, the grid of separate cells, the score strip under it. The background picture
+ * shows between them.
  */
 .scr-board-wrap {
+  --strip-h: 11vh;
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-}
-
-/* the logo would cover the first theme; it comes back once the board has gone */
-.scr-root:has(.scr-board-wrap) .scr-logo {
-  opacity: 0;
+  /* below the header */
+  padding: 12vh 4vw 0;
 }
 
 /*
- * The grid lines are the board's own colour between the cells. --rows and --cols (set inline) size the text to the
- * cells: the strip below takes about 8vh, the themes' column is 1.6 of a value column.
+ * --rows and --cols (set inline) size the text to the cells: the themes' column is 1.6 of a value column.
+ * A board of few themes keeps its rows from growing too tall and stands in the middle.
  */
 .scr-board {
-  --grid-line: max(2px, 0.3vh);
-  --row-h: calc((100vh - var(--strip-h, 8vh)) / var(--rows));
-  --col-w: calc(100vw / (var(--cols) + 1.6));
+  --cell-gap: 1vh;
+  --row-max: 17vh;
+  --row-h: min(var(--row-max), calc((88vh - var(--strip-h)) / var(--rows) - var(--cell-gap)));
+  --col-w: calc(92vw / (var(--cols) + 1.6) - var(--cell-gap));
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-auto-rows: minmax(0, 1fr);
-  gap: var(--grid-line);
-  padding-bottom: var(--grid-line);
-  background: var(--line);
+  grid-auto-rows: minmax(0, var(--row-max));
+  align-content: center;
+  gap: var(--cell-gap);
   line-height: 1.15;
 }
 
@@ -341,25 +340,25 @@
   min-width: 0;
   overflow: hidden;
   padding: 0 0.6vw;
+  border-radius: 1.2vh;
   background: var(--surface);
   text-align: center;
 }
 
 .scr-cat {
   justify-content: flex-start;
-  padding: 0 1.5vw;
+  padding: 0 1.2vw;
   text-align: left;
   overflow-wrap: anywhere;
-  background: var(--bg);
   color: var(--text);
-  font-size: min(calc(var(--row-h) * 0.24), 2.4vw);
-  font-weight: 600;
+  font-size: min(calc(var(--row-h) * 0.27), 2.2vw);
+  font-weight: 700;
 }
 
 .scr-value,
 .scr-played {
-  font-size: min(calc(var(--row-h) * 0.42), calc(var(--col-w) * 0.3));
-  font-weight: 700;
+  font-size: min(calc(var(--row-h) * 0.46), calc(var(--col-w) * 0.32));
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
@@ -367,15 +366,28 @@
   color: var(--accent);
 }
 
-/* a played cell sinks to the theme's background, its value barely seen */
+/* a played cell sinks into the background picture, its value barely seen */
 .scr-played,
 .scr-empty {
-  background: var(--bg);
-  color: var(--line);
+  background: color-mix(in srgb, var(--surface) 30%, transparent);
+  color: color-mix(in srgb, var(--text) 22%, transparent);
 }
 
 .scr-board-wrap .scr-scores {
-  padding: 2vh 2vw;
+  min-height: var(--strip-h);
+  padding: 1.5vh 0;
+  gap: 1vh 1.2vw;
+  justify-content: center;
+  align-items: center;
+  align-content: center;
+}
+
+/* a team: a plate of its own, readable over any background picture */
+.scr-board-wrap .scr-scores > span {
+  padding: 0.3em 0.7em;
+  border-radius: 99em;
+  background: var(--surface);
+  font-weight: 600;
 }
 
 /* with the join QR on, the strip grows to hold it at its right end; the board above gives up the room */
@@ -384,10 +396,7 @@
 }
 
 .scr-qr-on .scr-board-wrap .scr-scores {
-  min-height: var(--qr-room-y);
-  padding-right: var(--qr-room-x);
-  align-items: center;
-  align-content: center;
+  padding-right: calc(var(--qr-room-x) - 4vw);
 }
 
 /* the picked cell blinks twice with the accent before it expands (duration set inline: 4 × BLINK_MS) */
@@ -475,6 +484,7 @@
 
 /* font size: questionSize.ts */
 .scr-q-text {
+  font-weight: 600;
   line-height: 1.3;
   max-width: 90%;
   align-self: center;

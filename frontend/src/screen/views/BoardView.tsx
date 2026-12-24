@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import type { ScreenJeopardy, TeamPublic } from "../../lib/types";
 import { layoutBoard } from "../../lib/board";
 import { BLINK_MS, cellExpandTransition, variants } from "../motion";
+import { SceneHeader } from "./SceneHeader";
 import ScoreStrip from "./ScoreStrip";
 
 /** The layoutId shared by a board cell and the question expanding from it. */
@@ -9,10 +10,12 @@ const cellLayoutId = (questionId: number) => `cell-${questionId}`;
 
 export default function BoardView({
   j,
+  title,
   teams,
   blinkId,
 }: {
   j: ScreenJeopardy;
+  title: string;
   teams: TeamPublic[];
   blinkId: number | null;
 }) {
@@ -27,6 +30,7 @@ export default function BoardView({
   let wave = 0; // order of the cells in the wave of pops when the board comes in
   return (
     <div className="scr-board-wrap">
+      <SceneHeader main={title} />
       <div className="scr-board" style={gridStyle}>
         {j.board.map((cat, ci) => (
           <div className="scr-board-row" key={ci} style={{ display: "contents" }}>
